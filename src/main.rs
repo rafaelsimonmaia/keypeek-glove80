@@ -2,6 +2,7 @@
 mod cli;
 mod connection;
 mod device_discovery;
+mod dump_keymap;
 mod key_matrix;
 mod keyboard;
 mod layout_key;
@@ -73,6 +74,24 @@ fn send_command_to_running_instance(cli: &Cli, mut stream: Stream) -> Result<(),
 
 fn main() -> Result<(), eframe::Error> {
     let cli = Cli::parse();
+
+    if cli.list_ble {
+        if let Err(e) = dump_keymap::list_ble_devices() {
+            eprintln!("list-ble failed: {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+
+    if cli.dump_keymap {
+        if let Err(e) =
+            dump_keymap::run_dump_keymap(cli.serial.as_deref(), cli.ble.as_deref())
+        {
+            eprintln!("dump-keymap failed: {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
 
     let socket_name = SOCKET_BASENAME
         .to_ns_name::<GenericNamespaced>()

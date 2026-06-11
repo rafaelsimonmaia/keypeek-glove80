@@ -1,11 +1,11 @@
 use crate::layout_key::LayoutKey;
-use crate::zmk_keycode_labels::behavior_to_layout_key;
+use crate::zmk_keycode_labels::{behavior_to_layout_key_from_enhanced, BehaviorCatalog};
 use std::error::Error;
 use std::io::{Read, Write};
 use std::time::Duration;
 use zmk_studio_api::proto::zmk::{core, keymap};
 use zmk_studio_api::transport::{BleDiscoveryMode, PlatformBleTransport};
-use zmk_studio_api::{Behavior, StudioClient};
+use zmk_studio_api::StudioClient;
 
 pub struct ZmkSerialDevice {
     pub port_name: String,
@@ -99,6 +99,7 @@ pub struct ZmkData {
     pub physical_layouts: keymap::PhysicalLayouts,
     pub layout_keys: Vec<Vec<Option<LayoutKey>>>,
     pub layer_count: usize,
+    pub layer_names: Vec<String>,
 }
 
 pub fn fetch_zmk_data(transport: &ZmkTransport) -> Result<ZmkData, Box<dyn Error>> {
@@ -112,9 +113,19 @@ pub fn fetch_zmk_data(transport: &ZmkTransport) -> Result<ZmkData, Box<dyn Error
     }
 }
 
+pub fn normalize_ble_device_id(device_id: &str) -> String {
+    let trimmed = device_id.trim();
+    if trimmed.starts_with('{') || trimmed.starts_with('"') {
+        trimmed.to_string()
+    } else {
+        serde_json::to_string(trimmed).unwrap_or_else(|_| trimmed.to_string())
+    }
+}
+
 fn open_zmk_ble_and_fetch(device_id: &str) -> Result<ZmkData, Box<dyn Error>> {
-    let client = StudioClient::<PlatformBleTransport>::open_ble(device_id)
-        .map_err(|e| format!("Failed to connect to BLE device '{device_id}': {e}"))?;
+    let device_id = normalize_ble_device_id(device_id);
+    let client = StudioClient::<PlatformBleTransport>::open_ble(&device_id)
+        .map_err(|e| format!("Failed to connect to BLE device: {e}"))?;
 
     fetch_zmk_data_from_client(client)
 }
@@ -129,13 +140,23 @@ fn fetch_zmk_data_from_client<T: Read + Write>(
     }
 
     let physical_layouts = client.get_physical_layouts()?;
+    let keymap = client.get_keymap()?;
+    let catalog = BehaviorCatalog::load(&mut client)?;
+    let resolved_layers = client.resolve_keymap()?;
 
-    let resolved_layers: Vec<Vec<Behavior>> = client.resolve_keymap()?;
-    let layer_count = resolved_layers.len();
+    let layer_names: Vec<String> = keymap.layers.iter().map(|l| l.name.clone()).collect();
+    let layer_count = keymap.layers.len();
 
     let layout_keys: Vec<Vec<Option<LayoutKey>>> = resolved_layers
         .iter()
-        .map(|layer| layer.iter().map(behavior_to_layout_key).collect())
+        .map(|layer| {
+            layer
+                .iter()
+                .map(|behavior| {
+                    behavior_to_layout_key_from_enhanced(behavior.clone(), &catalog, &layer_names)
+                })
+                .collect()
+        })
         .collect();
 
     // Drop the ZMK RPC connection and give transport time to settle before
@@ -147,5 +168,6 @@ fn fetch_zmk_data_from_client<T: Read + Write>(
         physical_layouts,
         layout_keys,
         layer_count,
+        layer_names,
     })
 }

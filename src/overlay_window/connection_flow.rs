@@ -207,6 +207,7 @@ impl OverlayApp {
             Some(Err(e)) => {
                 self.connect.pending_connect = None;
                 self.ui.settings_error = Some(e);
+                self.ui.settings_visible = true;
             }
             None => {}
         }

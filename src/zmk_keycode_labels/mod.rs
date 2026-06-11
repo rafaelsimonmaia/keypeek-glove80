@@ -1,5 +1,10 @@
 mod behavior;
+mod catalog;
 mod hid_usage;
 mod keycode_label;
+mod resolver;
+mod tailorkey;
 
-pub use behavior::behavior_to_layout_key;
+pub use catalog::BehaviorCatalog;
+pub use resolver::{behavior_to_layout_key_from_enhanced, binding_to_layout_key};
+pub use tailorkey::layer_display_name;

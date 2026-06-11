@@ -2,8 +2,16 @@ use crate::layout_key::{KeycodeKind, Label, LayoutKey};
 use zmk_studio_api::Behavior;
 
 use super::hid_usage::hid_usage_to_layout_key;
+use super::tailorkey;
 
 pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
+    behavior_to_layout_key_with_layers(behavior, &[])
+}
+
+pub fn behavior_to_layout_key_with_layers(
+    behavior: &Behavior,
+    layer_names: &[String],
+) -> Option<LayoutKey> {
     match behavior {
         Behavior::Transparent => None,
 
@@ -17,18 +25,26 @@ pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
             key.hold = Some(Label::new("Toggle"));
             Some(key)
         }
-        Behavior::MomentaryLayer { layer_id } => Some(layer_layout_key("MO", *layer_id)),
-        Behavior::ToggleLayer { layer_id } => Some(layer_layout_key("TG", *layer_id)),
-        Behavior::ToLayer { layer_id } => Some(layer_layout_key("TO", *layer_id)),
-        Behavior::StickyLayer { layer_id } => Some(layer_layout_key("SL", *layer_id)),
+        Behavior::MomentaryLayer { layer_id } => {
+            Some(layer_layout_key("MO", *layer_id, layer_names))
+        }
+        Behavior::ToggleLayer { layer_id } => {
+            Some(layer_layout_key("TG", *layer_id, layer_names))
+        }
+        Behavior::ToLayer { layer_id } => Some(layer_layout_key("TO", *layer_id, layer_names)),
+        Behavior::StickyLayer { layer_id } => {
+            Some(layer_layout_key("SL", *layer_id, layer_names))
+        }
         Behavior::LayerTap { layer_id, tap } => {
             let tap_key = hid_usage_to_layout_key(*tap);
+            let layer_name = tailorkey::layer_display_name(
+                *layer_id,
+                layer_names.get(*layer_id as usize).map(|s| s.as_str()),
+            );
+            let short = layer_short_name(&layer_name);
             Some(LayoutKey {
                 tap: tap_key.tap,
-                hold: Some(Label::with_short(
-                    format!("L{}", layer_id),
-                    format!("L{}", layer_id),
-                )),
+                hold: Some(Label::with_short(layer_name, short)),
                 symbol: tap_key.symbol,
                 kind: KeycodeKind::Special,
                 layer_ref: Some(*layer_id as u8),
@@ -130,26 +146,51 @@ pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
             kind: KeycodeKind::Special,
             ..Default::default()
         }),
-        Behavior::Underglow { command, .. } => Some(LayoutKey {
-            tap: Label::with_short(format!("RGB {}", command), format!("RGB{}", command)),
-            kind: KeycodeKind::Special,
-            ..Default::default()
-        }),
-        Behavior::MouseKeyPress { value } => Some(LayoutKey {
-            tap: Label::with_short(format!("Mouse {}", value), format!("M{}", value)),
-            kind: KeycodeKind::Special,
-            ..Default::default()
-        }),
-        Behavior::MouseMove { value } => Some(LayoutKey {
-            tap: Label::with_short(format!("Move {}", value), format!("Mv{}", value)),
-            kind: KeycodeKind::Special,
-            ..Default::default()
-        }),
-        Behavior::MouseScroll { value } => Some(LayoutKey {
-            tap: Label::with_short(format!("Scroll {}", value), format!("Scr{}", value)),
-            kind: KeycodeKind::Special,
-            ..Default::default()
-        }),
+        Behavior::Underglow { command, .. } => {
+            let label = tailorkey::rgb_command_label(*command);
+            Some(LayoutKey {
+                tap: Label::new(label),
+                kind: KeycodeKind::Special,
+                ..Default::default()
+            })
+        }
+        Behavior::MouseKeyPress { value } => {
+            let (tap, symbol) = if let Some(btn) = tailorkey::mouse_button_label(*value) {
+                (btn.to_string(), mouse_button_symbol(*value))
+            } else {
+                (format!("M{value}"), None)
+            };
+            Some(LayoutKey {
+                tap: Label::new(tap),
+                symbol,
+                kind: KeycodeKind::Special,
+                ..Default::default()
+            })
+        }
+        Behavior::MouseMove { value } => {
+            let symbol = tailorkey::mouse_move_symbol(*value);
+            let tap = tailorkey::mouse_move_short_label(*value)
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("Mv{value}"));
+            Some(LayoutKey {
+                tap: Label::new(tap),
+                symbol,
+                kind: KeycodeKind::Special,
+                ..Default::default()
+            })
+        }
+        Behavior::MouseScroll { value } => {
+            let symbol = tailorkey::mouse_scroll_symbol(*value);
+            let tap = tailorkey::mouse_scroll_short_label(*value)
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("Scr{value}"));
+            Some(LayoutKey {
+                tap: Label::new(tap),
+                symbol,
+                kind: KeycodeKind::Special,
+                ..Default::default()
+            })
+        }
         Behavior::Unknown {
             behavior_id,
             param1,
@@ -170,14 +211,35 @@ pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
     }
 }
 
-fn layer_layout_key(abbreviation: &str, layer_id: u32) -> LayoutKey {
+fn layer_layout_key(abbreviation: &str, layer_id: u32, layer_names: &[String]) -> LayoutKey {
+    let name = tailorkey::layer_display_name(
+        layer_id,
+        layer_names.get(layer_id as usize).map(|s| s.as_str()),
+    );
     LayoutKey {
         tap: Label::with_short(
-            format!("{} {}", abbreviation, layer_id),
-            format!("{}{}", abbreviation, layer_id),
+            format!("{abbreviation} {name}"),
+            format!("{abbreviation}{}", layer_short_name(&name)),
         ),
         kind: KeycodeKind::Special,
         layer_ref: Some(layer_id as u8),
         ..Default::default()
+    }
+}
+
+fn layer_short_name(name: &str) -> String {
+    if name.len() <= 4 {
+        name.to_string()
+    } else {
+        name.chars().take(4).collect()
+    }
+}
+
+fn mouse_button_symbol(value: u32) -> Option<String> {
+    match value {
+        1 => Some(egui_phosphor::regular::MOUSE_LEFT_CLICK.to_string()),
+        2 => Some(egui_phosphor::regular::MOUSE_RIGHT_CLICK.to_string()),
+        4 => Some(egui_phosphor::regular::MOUSE_MIDDLE_CLICK.to_string()),
+        _ => None,
     }
 }

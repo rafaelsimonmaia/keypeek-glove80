@@ -30,6 +30,14 @@ pub struct Cli {
     /// ZMK BLE device ID
     #[arg(long)]
     pub ble: Option<String>,
+
+    /// Dump ZMK keymap via Studio RPC (debug; use --serial or --ble)
+    #[arg(long)]
+    pub dump_keymap: bool,
+
+    /// List ZMK BLE devices (use with --dump-keymap to pick --ble id)
+    #[arg(long)]
+    pub list_ble: bool,
 }
 
 pub fn parse_vid_pid(s: &str) -> Result<(u16, u16), String> {

@@ -1,7 +1,10 @@
 use image::load_from_memory;
+use std::io::{Read, Write};
 use std::process;
-use std::thread;
-use tray_icon::{menu::Menu, menu::MenuEvent, menu::MenuItem, Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::{
+    menu::{Menu, MenuEvent, MenuItem},
+    Icon, TrayIcon, TrayIconBuilder,
+};
 
 #[cfg(target_os = "linux")]
 use gtk;
@@ -17,28 +20,55 @@ fn create_icon() -> Icon {
     Icon::from_rgba(icon.into_raw(), width, height).expect("Failed to create icon.")
 }
 
+fn send_socket_command(command: &str) {
+    use interprocess::local_socket::{prelude::*, GenericNamespaced, Stream};
+
+    const SOCKET_BASENAME: &str = "keypeek.sock";
+    let socket_name = match SOCKET_BASENAME.to_ns_name::<GenericNamespaced>() {
+        Ok(name) => name,
+        Err(_) => return,
+    };
+
+    if let Ok(mut stream) = Stream::connect(socket_name) {
+        let _ = stream.write_all(command.as_bytes());
+        let _ = stream.flush();
+        let mut buf = [0u8; 8];
+        let _ = stream.read(&mut buf);
+    }
+}
+
 pub fn create_tray_icon() -> TrayIcon {
     #[cfg(target_os = "linux")]
     gtk::init().expect("Failed to initialize GTK. Is a display available?");
 
+    let settings = MenuItem::new("Settings", true, None);
+    let toggle = MenuItem::new("Toggle Overlay", true, None);
     let quit = MenuItem::new("Quit", true, None);
     let menu = Menu::new();
+    menu.append(&settings).expect("Failed to append menu item.");
+    menu.append(&toggle).expect("Failed to append menu item.");
     menu.append(&quit).expect("Failed to append menu item.");
+
+    let settings_id = settings.id().0.clone();
+    let toggle_id = toggle.id().0.clone();
+    let quit_id = quit.id().0.clone();
+
+    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        if event.id.0 == settings_id {
+            send_socket_command("settings");
+        } else if event.id.0 == toggle_id {
+            send_socket_command("toggle");
+        } else if event.id.0 == quit_id {
+            process::exit(0);
+        }
+    }));
 
     let icon = create_icon();
 
-    let tray_icon = TrayIconBuilder::new()
+    TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_icon(icon)
         .with_tooltip("KeyPeek")
         .build()
-        .unwrap();
-
-    thread::spawn(move || {
-        if MenuEvent::receiver().recv().is_ok() {
-            process::exit(0);
-        }
-    });
-
-    tray_icon
+        .unwrap()
 }

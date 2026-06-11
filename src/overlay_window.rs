@@ -70,7 +70,6 @@ impl OverlayApp {
 
         if let Some(spec) = app.settings.active.last_connection.clone() {
             app.begin_connect_with_spec(spec);
-            app.ui.settings_visible = false;
         }
 
         app
