@@ -6,6 +6,23 @@ pub enum KeycodeKind {
     Special,
 }
 
+/// TailorKey layer color groups (matches MoErgo reference charts).
+#[derive(PartialEq, Eq, Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub enum KeyAccent {
+    CursorEdit,
+    CursorModifier,
+    CursorClipboard,
+    CursorSelection,
+    CursorSearch,
+    CursorBrowser,
+    CursorNav,
+    MousePointer,
+    MouseSpeed,
+    MouseClipboard,
+    MouseModifier,
+    MouseMenu,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Label {
     /// Full label text (e.g., "Enter", "Shift")
@@ -51,6 +68,9 @@ pub struct LayoutKey {
 
     /// Layer this key activates (for MO, LT, TO, etc.) - used for coloring
     pub layer_ref: Option<u8>,
+
+    /// Optional TailorKey layer accent color override
+    pub accent: Option<KeyAccent>,
 }
 
 impl Default for LayoutKey {
@@ -61,6 +81,7 @@ impl Default for LayoutKey {
             symbol: None,
             kind: KeycodeKind::Basic,
             layer_ref: None,
+            accent: None,
         }
     }
 }

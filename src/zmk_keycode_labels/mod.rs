@@ -1,6 +1,8 @@
 mod behavior;
 mod catalog;
+pub mod cursor;
 mod hid_usage;
+pub mod mouse;
 mod keycode_label;
 mod resolver;
 mod tailorkey;

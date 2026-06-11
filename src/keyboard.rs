@@ -8,6 +8,24 @@ use crate::layout_key::LayoutKey;
 use crate::protocols::{KeyboardLayout, KeyboardProtocol};
 use crate::ui_wake::UiWake;
 
+const KEYPEEK_LAYER_PACKET: u8 = 0xFF;
+const KEYPEEK_KEY_PACKET: u8 = 0xF1;
+const LAYER_0_MASK: u32 = 1;
+
+fn keypeek_packet_offset(response: &[u8]) -> Option<usize> {
+    for offset in 0..response.len().min(3) {
+        match response[offset] {
+            KEYPEEK_LAYER_PACKET | KEYPEEK_KEY_PACKET => return Some(offset),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn has_active_momentary_layer(layer_state: u32) -> bool {
+    layer_state & !LAYER_0_MASK != 0
+}
+
 pub struct Keyboard {
     pub layout: KeyboardLayout,
     pub time_to_hide_overlay: Arc<Mutex<Option<Instant>>>,
@@ -40,8 +58,8 @@ impl Keyboard {
         let keys = protocol.read_all_keys(layers, definition.rows, definition.cols);
         let matrix = KeyMatrix::from_layout_keys(keys, definition.rows, definition.cols);
 
-        let layer_state = Arc::new(Mutex::new(0));
-        let default_layer_state = Arc::new(Mutex::new(0));
+        let layer_state = Arc::new(Mutex::new(LAYER_0_MASK));
+        let default_layer_state = Arc::new(Mutex::new(LAYER_0_MASK));
         let time_to_hide_overlay = Arc::new(Mutex::new(Some(Instant::now())));
         let timeout_ms = Arc::new(Mutex::new(timeout));
         let show_on_layer_change = Arc::new(AtomicBool::new(true));
@@ -79,24 +97,35 @@ impl Keyboard {
                             continue;
                         }
                         let mut needs_repaint = false;
-                        if response[0] == 0xff {
-                            let size = response[1] as usize;
+                        let Some(offset) = keypeek_packet_offset(&response) else {
+                            continue;
+                        };
 
-                            if size > 4 || response.len() < 2 + 2 * size {
-                                eprintln!("Invalid size {} or response length {} for layer state update", size, response.len());
+                        if response[offset] == KEYPEEK_LAYER_PACKET {
+                            let size = response.get(offset + 1).copied().unwrap_or(0) as usize;
+                            let payload_start = offset + 2;
+
+                            if size == 0 || size > 4 || response.len() < payload_start + 2 * size {
+                                eprintln!(
+                                    "Invalid layer packet (offset={offset}, size={size}, len={})",
+                                    response.len()
+                                );
                                 continue;
                             }
 
                             let mut default_bytes = [0u8; 4];
-                            default_bytes[..size].copy_from_slice(&response[2..2 + size]);
+                            default_bytes[..size]
+                                .copy_from_slice(&response[payload_start..payload_start + size]);
                             let default_layer_state = u32::from_le_bytes(default_bytes);
 
                             let mut layer_bytes = [0u8; 4];
-                            layer_bytes[..size].copy_from_slice(&response[2 + size..2 + 2 * size]);
+                            layer_bytes[..size].copy_from_slice(
+                                &response[payload_start + size..payload_start + 2 * size],
+                            );
                             let layer_state = u32::from_le_bytes(layer_bytes);
 
                             if show_on_layer_change_clone.load(Ordering::SeqCst) {
-                                if layer_state > 1 {
+                                if has_active_momentary_layer(layer_state) {
                                     *time_to_hide_clone.lock().unwrap() = None;
                                 } else {
                                     let timeout = *timeout_clone.lock().unwrap();
@@ -113,10 +142,10 @@ impl Keyboard {
                             *layer_state_clone.lock().unwrap() = layer_state;
                             *default_layer_state_clone.lock().unwrap() = default_layer_state;
                             needs_repaint = true;
-                        } else if response[0] == 0xF1 {
-                            let row = response[1] as usize;
-                            let col = response[2] as usize;
-                            let pressed = response[3] != 0;
+                        } else if response[offset] == KEYPEEK_KEY_PACKET {
+                            let row = response.get(offset + 1).copied().unwrap_or(0) as usize;
+                            let col = response.get(offset + 2).copied().unwrap_or(0) as usize;
+                            let pressed = response.get(offset + 3).copied().unwrap_or(0) != 0;
 
                             if let Ok(mut mat) = matrix_clone.lock() {
                                 if row < mat.pressed.len() && col < mat.pressed[0].len() {

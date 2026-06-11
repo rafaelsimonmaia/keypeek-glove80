@@ -94,20 +94,8 @@ pub fn macro_tap_label(name: &str) -> Option<&'static str> {
 }
 
 fn macro_label(name: &str) -> Option<&'static str> {
-    if name.contains("cur_extend_line") {
-        return Some("Ext Line");
-    }
-    if name.contains("cur_extend_word") {
-        return Some("Ext Word");
-    }
-    if name.contains("cur_select_line") {
-        return Some("Sel Line");
-    }
-    if name.contains("cur_select_word") {
-        return Some("Sel Word");
-    }
-    if name.contains("cur_select_none") {
-        return Some("Sel ∅");
+    if name.contains("cur_") {
+        return super::cursor::cursor_macro_label(name);
     }
     if name.contains("symb_dotdot") {
         return Some("..");

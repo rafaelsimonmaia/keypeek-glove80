@@ -85,7 +85,7 @@ fn dump_from_client<T: Read + Write>(
 
         for (pos, binding) in layer.bindings.iter().enumerate() {
             let behavior_name = catalog.name(binding.behavior_id).unwrap_or("?");
-            let resolved = binding_to_layout_key(binding, &catalog, &layer_names);
+            let resolved = binding_to_layout_key(binding, &catalog, &layer_names, layer_idx);
             let label = resolved
                 .map(|k| format_layout_key(&k))
                 .unwrap_or_else(|| "?".to_string());

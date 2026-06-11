@@ -1,16 +1,19 @@
 use crate::layout_key::{KeycodeKind, Label, LayoutKey};
 use zmk_studio_api::Behavior;
 
+use super::cursor;
 use super::hid_usage::hid_usage_to_layout_key;
+use super::mouse;
 use super::tailorkey;
 
 pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
-    behavior_to_layout_key_with_layers(behavior, &[])
+    behavior_to_layout_key_with_layers(behavior, &[], None)
 }
 
 pub fn behavior_to_layout_key_with_layers(
     behavior: &Behavior,
     layer_names: &[String],
+    layer_idx: Option<usize>,
 ) -> Option<LayoutKey> {
     match behavior {
         Behavior::Transparent => None,
@@ -19,13 +22,22 @@ pub fn behavior_to_layout_key_with_layers(
             tap: Label::new(""),
             ..Default::default()
         }),
-        Behavior::KeyPress(keycode) => Some(hid_usage_to_layout_key(*keycode)),
+        Behavior::KeyPress(keycode) => Some(hid_usage_to_layout_key(
+            *keycode,
+            layer_idx,
+            layer_names,
+        )),
         Behavior::KeyToggle(keycode) => {
-            let mut key = hid_usage_to_layout_key(*keycode);
+            let mut key = hid_usage_to_layout_key(*keycode, layer_idx, layer_names);
             key.hold = Some(Label::new("Toggle"));
             Some(key)
         }
         Behavior::MomentaryLayer { layer_id } => {
+            if layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names)) {
+                if let Some(key) = mouse::layout_key_for_speed_layer(*layer_id) {
+                    return Some(key);
+                }
+            }
             Some(layer_layout_key("MO", *layer_id, layer_names))
         }
         Behavior::ToggleLayer { layer_id } => {
@@ -36,7 +48,7 @@ pub fn behavior_to_layout_key_with_layers(
             Some(layer_layout_key("SL", *layer_id, layer_names))
         }
         Behavior::LayerTap { layer_id, tap } => {
-            let tap_key = hid_usage_to_layout_key(*tap);
+            let tap_key = hid_usage_to_layout_key(*tap, layer_idx, layer_names);
             let layer_name = tailorkey::layer_display_name(
                 *layer_id,
                 layer_names.get(*layer_id as usize).map(|s| s.as_str()),
@@ -48,11 +60,12 @@ pub fn behavior_to_layout_key_with_layers(
                 symbol: tap_key.symbol,
                 kind: KeycodeKind::Special,
                 layer_ref: Some(*layer_id as u8),
+                accent: tap_key.accent,
             })
         }
         Behavior::ModTap { hold, tap } => {
-            let hold_key = hid_usage_to_layout_key(*hold);
-            let tap_key = hid_usage_to_layout_key(*tap);
+            let hold_key = hid_usage_to_layout_key(*hold, layer_idx, layer_names);
+            let tap_key = hid_usage_to_layout_key(*tap, layer_idx, layer_names);
             let hold_label = if let Some(symbol) = hold_key.symbol {
                 Label::new(symbol)
             } else {
@@ -64,10 +77,16 @@ pub fn behavior_to_layout_key_with_layers(
                 symbol: tap_key.symbol,
                 kind: KeycodeKind::Modifier,
                 layer_ref: None,
+                accent: tap_key.accent.or(hold_key.accent),
             })
         }
         Behavior::StickyKey(keycode) => {
-            let key = hid_usage_to_layout_key(*keycode);
+            if layer_idx.is_some_and(|idx| cursor::is_cursor_layer(idx, layer_names)) {
+                if let Some(key) = cursor::sticky_shift_label(*keycode) {
+                    return Some(key);
+                }
+            }
+            let key = hid_usage_to_layout_key(*keycode, layer_idx, layer_names);
             Some(LayoutKey {
                 tap: Label::with_short(
                     format!("OS {}", key.tap.full),
@@ -155,6 +174,9 @@ pub fn behavior_to_layout_key_with_layers(
             })
         }
         Behavior::MouseKeyPress { value } => {
+            if layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names)) {
+                return Some(mouse::layout_key_for_click(*value));
+            }
             let (tap, symbol) = if let Some(btn) = tailorkey::mouse_button_label(*value) {
                 (btn.to_string(), mouse_button_symbol(*value))
             } else {
@@ -168,6 +190,9 @@ pub fn behavior_to_layout_key_with_layers(
             })
         }
         Behavior::MouseMove { value } => {
+            if layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names)) {
+                return Some(mouse::layout_key_for_move(*value));
+            }
             let symbol = tailorkey::mouse_move_symbol(*value);
             let tap = tailorkey::mouse_move_short_label(*value)
                 .map(|s| s.to_string())
@@ -180,6 +205,9 @@ pub fn behavior_to_layout_key_with_layers(
             })
         }
         Behavior::MouseScroll { value } => {
+            if layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names)) {
+                return Some(mouse::layout_key_for_scroll(*value));
+            }
             let symbol = tailorkey::mouse_scroll_symbol(*value);
             let tap = tailorkey::mouse_scroll_short_label(*value)
                 .map(|s| s.to_string())

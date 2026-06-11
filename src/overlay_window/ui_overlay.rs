@@ -1,7 +1,8 @@
 use super::state::LabelGalleys;
 use super::OverlayApp;
 use crate::keyboard::Keyboard;
-use crate::layout_key::{KeycodeKind, LayoutKey};
+use crate::layout_key::{KeyAccent, KeycodeKind, LayoutKey};
+use crate::zmk_keycode_labels::{cursor, mouse};
 use crate::settings::ThemeColor;
 use eframe::egui::{self, Window};
 
@@ -206,6 +207,7 @@ impl OverlayApp {
         &self,
         layer: u8,
         kind: KeycodeKind,
+        accent: Option<KeyAccent>,
         desaturate: bool,
         pressed: bool,
     ) -> (egui::Color32, egui::Color32, f32, egui::Color32) {
@@ -213,7 +215,16 @@ impl OverlayApp {
         const BLACK: egui::Color32 = egui::Color32::BLACK;
 
         let size = self.settings.active.size as f32;
-        let layer_theme_color = self.settings.active.theme.layer_color(layer);
+        let layer_theme_color = if let Some(accent) = accent {
+            if let Some((r, g, b)) = mouse::accent_color(accent).or_else(|| cursor::accent_color(accent))
+            {
+                ThemeColor::new(r, g, b, 255)
+            } else {
+                self.settings.active.theme.layer_color(layer)
+            }
+        } else {
+            self.settings.active.theme.layer_color(layer)
+        };
         let mut background_color = Self::to_egui_color(layer_theme_color);
         let mut font_color = Self::to_egui_color(self.settings.active.theme.font_color);
 
@@ -233,7 +244,7 @@ impl OverlayApp {
         }
 
         let mut border_color = background_color.lerp_to_gamma(BLACK, 0.2);
-        if desaturate && layer != 0 {
+        if desaturate && layer != 0 && accent.is_none() {
             let layer0_color = Self::to_egui_color(self.settings.active.theme.layer_colors[0]);
             background_color = background_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
             border_color = border_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
@@ -295,6 +306,7 @@ impl OverlayApp {
                         .get_keycode_color(
                             layout_key.layer_ref.unwrap_or(effective_layer),
                             layout_key.kind,
+                            layout_key.accent,
                             is_background_key,
                             keyboard.is_key_pressed(key.row, key.col),
                         );

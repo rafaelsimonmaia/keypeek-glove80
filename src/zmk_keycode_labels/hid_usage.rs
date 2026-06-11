@@ -1,9 +1,31 @@
 use crate::layout_key::{KeycodeKind, Label, LayoutKey};
 use zmk_studio_api::HidUsage;
 
+use super::cursor;
 use super::keycode_label::keycode_to_layout_key;
+use super::mouse;
 
-pub fn hid_usage_to_layout_key(usage: HidUsage) -> LayoutKey {
+pub fn hid_usage_to_layout_key(
+    usage: HidUsage,
+    layer_idx: Option<usize>,
+    layer_names: &[String],
+) -> LayoutKey {
+    let on_cursor_layer =
+        layer_idx.is_some_and(|idx| cursor::is_cursor_layer(idx, layer_names));
+    let on_mouse_layer = layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names));
+
+    if on_cursor_layer {
+        if let Some(key) = cursor::layout_key_for_usage(usage) {
+            return key;
+        }
+    }
+
+    if on_mouse_layer {
+        if let Some(key) = mouse::layout_key_for_usage(usage) {
+            return key;
+        }
+    }
+
     let mods = usage.modifiers();
     if mods == 0 {
         if let Some(keycode) = usage.known_keycode() {
@@ -21,6 +43,22 @@ pub fn hid_usage_to_layout_key(usage: HidUsage) -> LayoutKey {
     }
 
     let base = usage.base();
+    if on_cursor_layer {
+        if let Some(kc) = base.known_keycode() {
+            if let Some(key) = cursor::layout_key_for_chord(mods, kc) {
+                return key;
+            }
+        }
+    }
+
+    if on_mouse_layer {
+        if let Some(kc) = base.known_keycode() {
+            if let Some(key) = mouse::layout_key_for_chord(mods, kc) {
+                return key;
+            }
+        }
+    }
+
     let mut base_key = if let Some(base_keycode) = base.known_keycode() {
         keycode_to_layout_key(&base_keycode)
     } else {

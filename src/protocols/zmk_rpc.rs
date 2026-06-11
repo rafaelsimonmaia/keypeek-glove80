@@ -149,11 +149,17 @@ fn fetch_zmk_data_from_client<T: Read + Write>(
 
     let layout_keys: Vec<Vec<Option<LayoutKey>>> = resolved_layers
         .iter()
-        .map(|layer| {
+        .enumerate()
+        .map(|(layer_idx, layer)| {
             layer
                 .iter()
                 .map(|behavior| {
-                    behavior_to_layout_key_from_enhanced(behavior.clone(), &catalog, &layer_names)
+                    behavior_to_layout_key_from_enhanced(
+                        behavior.clone(),
+                        &catalog,
+                        &layer_names,
+                        layer_idx,
+                    )
                 })
                 .collect()
         })
