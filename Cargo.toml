@@ -32,6 +32,8 @@ gtk = "0.18"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = "0.30.13"
+objc2-app-kit = { version = "0.3.2", features = ["NSView", "NSWindow"] }
+raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", features = ["Devices_Bluetooth", "Devices_Radios", "Foundation"] }
@@ -39,5 +41,6 @@ windows = { version = "0.62.2", features = ["Devices_Bluetooth", "Devices_Radios
 [package.metadata.bundle]
 name = "KeyPeek"
 identifier = "dev.srwi.keypeek"
+icon = ["resources/icon-512.png", "resources/icon-1024.png", "resources/icon.icns", "resources/icon.ico"]
 osx_info_plist_exts = ["resources/macos-info-plist-ext.xml"]
 

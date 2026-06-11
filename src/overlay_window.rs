@@ -44,6 +44,8 @@ impl OverlayApp {
                 force_settings,
                 #[cfg(target_os = "macos")]
                 macos_maximized: false,
+                #[cfg(target_os = "macos")]
+                macos_spaces_configured: false,
                 file_dialog: egui_file_dialog::FileDialog::new(),
             },
             settings: SettingsState {
@@ -127,8 +129,15 @@ impl eframe::App for OverlayApp {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx();
+
+        #[cfg(target_os = "macos")]
+        if !self.ui.macos_spaces_configured {
+            if crate::macos_window::configure_all_spaces(frame) {
+                self.ui.macos_spaces_configured = true;
+            }
+        }
 
         // On macOS, with_maximized(true) doesn't work for undecorated transparent
         // Explicitly size the window to fill the monitor on the first frame.

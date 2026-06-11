@@ -6,6 +6,8 @@ mod dump_keymap;
 mod key_matrix;
 mod keyboard;
 mod layout_key;
+#[cfg(target_os = "macos")]
+mod macos_window;
 mod overlay_window;
 mod protocols;
 mod qmk_keycode_labels;

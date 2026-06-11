@@ -52,6 +52,8 @@ pub struct UiState {
     pub force_settings: Arc<AtomicBool>,
     #[cfg(target_os = "macos")]
     pub macos_maximized: bool,
+    #[cfg(target_os = "macos")]
+    pub macos_spaces_configured: bool,
     pub file_dialog: FileDialog,
 }
 
