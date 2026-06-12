@@ -1,7 +1,8 @@
-use super::state::LabelGalleys;
+use super::state::{LabelGalleys, LabelGraphic};
 use super::OverlayApp;
 use crate::keyboard::Keyboard;
 use crate::layout_key::{KeyAccent, KeycodeKind, LayoutKey};
+use crate::modifier_icons::{ModifierIconCache, HOLD_ICON_SCALE, SYMBOL_ICON_SCALE};
 use crate::zmk_keycode_labels::{cursor, finger, mouse};
 use crate::settings::ThemeColor;
 use eframe::egui::{self, Window};
@@ -46,6 +47,41 @@ impl OverlayApp {
         }
         painter.add(shape);
     }
+
+    fn graphic_width(graphic: &LabelGraphic, icon_size: f32) -> f32 {
+        match graphic {
+            LabelGraphic::Text(galley) => galley.rect.width(),
+            LabelGraphic::ModifierIcon(_) => icon_size,
+        }
+    }
+
+    fn paint_label_graphic(
+        ui: &egui::Ui,
+        cache: &mut ModifierIconCache,
+        graphic: &LabelGraphic,
+        icon_size: f32,
+        center: egui::Pos2,
+        color: egui::Color32,
+        angle: f32,
+    ) {
+        match graphic {
+            LabelGraphic::Text(galley) => {
+                let pos = center - galley.rect.center().to_vec2();
+                let mut text_shape = egui::epaint::TextShape::new(pos, galley.clone(), color);
+                text_shape.angle = angle;
+                ui.painter().add(egui::Shape::Text(text_shape));
+            }
+            LabelGraphic::ModifierIcon(icon) => {
+                let texture = cache.sized_texture(ui.ctx(), *icon, icon_size);
+                let rect = egui::Rect::from_center_size(center, egui::vec2(icon_size, icon_size));
+                egui::Image::from_texture(texture)
+                    .tint(color)
+                    .rotate(angle, egui::vec2(0.5, 0.5))
+                    .paint_at(ui, rect);
+            }
+        }
+    }
+
     pub(super) fn generate_key_label_galleys(
         &self,
         ui: &egui::Ui,
@@ -56,6 +92,8 @@ impl OverlayApp {
     ) -> LabelGalleys {
         let size = self.settings.active.size as f32;
         let font_scale = self.settings.active.font_size_multiplier;
+        let symbol_icon_size = SYMBOL_ICON_SCALE * size * font_scale;
+        let hold_icon_size = HOLD_ICON_SCALE * size * font_scale;
         let create_galley = |text: String, fid: egui::FontId| {
             let mut job = egui::text::LayoutJob::default();
             job.append(
@@ -74,8 +112,61 @@ impl OverlayApp {
             |galley: &std::sync::Arc<egui::Galley>, max: f32| galley.rect.width() <= max;
         let max_width = rect.width() * 0.85;
 
-        let mut galleys = if let Some(symbol) = &key.symbol {
-            let symbol_font = egui::FontId::proportional(0.33 * size * font_scale);
+        let mut galleys = if let Some(icon) = key.modifier_icon {
+            let symbol = LabelGraphic::ModifierIcon(icon);
+            if !key.tap.is_empty() {
+                let text_galley = create_galley(key.tap.full.clone(), font.clone());
+                let gap = 0.06 * size;
+                let total_width = symbol_icon_size + gap + text_galley.rect.width();
+                if total_width <= max_width {
+                    LabelGalleys {
+                        symbol: Some(symbol),
+                        symbol_icon_size,
+                        text: Some(text_galley),
+                        hold: None,
+                        hold_icon_size,
+                    }
+                } else if let Some(short) = &key.tap.short {
+                    let text_galley = create_galley(short.clone(), font.clone());
+                    let gap = 0.06 * size;
+                    let total_width = symbol_icon_size + gap + text_galley.rect.width();
+                    if total_width <= max_width {
+                        LabelGalleys {
+                            symbol: Some(symbol),
+                            symbol_icon_size,
+                            text: Some(text_galley),
+                            hold: None,
+                            hold_icon_size,
+                        }
+                    } else {
+                        LabelGalleys {
+                            symbol: Some(symbol),
+                            symbol_icon_size,
+                            text: None,
+                            hold: None,
+                            hold_icon_size,
+                        }
+                    }
+                } else {
+                    LabelGalleys {
+                        symbol: Some(symbol),
+                        symbol_icon_size,
+                        text: None,
+                        hold: None,
+                        hold_icon_size,
+                    }
+                }
+            } else {
+                LabelGalleys {
+                    symbol: Some(symbol),
+                    symbol_icon_size,
+                    text: None,
+                    hold: None,
+                    hold_icon_size,
+                }
+            }
+        } else if let Some(symbol) = &key.symbol {
+            let symbol_font = egui::FontId::proportional(symbol_icon_size);
             let symbol_galley = create_galley(symbol.clone(), symbol_font);
 
             if !key.tap.is_empty() {
@@ -84,42 +175,50 @@ impl OverlayApp {
                 let total_width = symbol_galley.rect.width() + gap + text_galley.rect.width();
                 if total_width <= max_width {
                     LabelGalleys {
-                        symbol: Some(symbol_galley),
+                        symbol: Some(LabelGraphic::Text(symbol_galley)),
+                        symbol_icon_size,
                         text: Some(text_galley),
                         hold: None,
+                        hold_icon_size,
                     }
-                } else {
-                    if let Some(short) = &key.tap.short {
-                        let text_galley = create_galley(short.clone(), font.clone());
-                        let gap = 0.06 * size;
-                        let total_width =
-                            symbol_galley.rect.width() + gap + text_galley.rect.width();
-                        if total_width <= max_width {
-                            LabelGalleys {
-                                symbol: Some(symbol_galley),
-                                text: Some(text_galley),
-                                hold: None,
-                            }
-                        } else {
-                            LabelGalleys {
-                                symbol: Some(symbol_galley),
-                                text: None,
-                                hold: None,
-                            }
+                } else if let Some(short) = &key.tap.short {
+                    let text_galley = create_galley(short.clone(), font.clone());
+                    let gap = 0.06 * size;
+                    let total_width =
+                        symbol_galley.rect.width() + gap + text_galley.rect.width();
+                    if total_width <= max_width {
+                        LabelGalleys {
+                            symbol: Some(LabelGraphic::Text(symbol_galley)),
+                            symbol_icon_size,
+                            text: Some(text_galley),
+                            hold: None,
+                            hold_icon_size,
                         }
                     } else {
                         LabelGalleys {
-                            symbol: Some(symbol_galley),
+                            symbol: Some(LabelGraphic::Text(symbol_galley)),
+                            symbol_icon_size,
                             text: None,
                             hold: None,
+                            hold_icon_size,
                         }
+                    }
+                } else {
+                    LabelGalleys {
+                        symbol: Some(LabelGraphic::Text(symbol_galley)),
+                        symbol_icon_size,
+                        text: None,
+                        hold: None,
+                        hold_icon_size,
                     }
                 }
             } else {
                 LabelGalleys {
-                    symbol: Some(symbol_galley),
+                    symbol: Some(LabelGraphic::Text(symbol_galley)),
+                    symbol_icon_size,
                     text: None,
                     hold: None,
+                    hold_icon_size,
                 }
             }
         } else {
@@ -127,8 +226,10 @@ impl OverlayApp {
             if fits_width(&full_galley, max_width) {
                 LabelGalleys {
                     symbol: None,
+                    symbol_icon_size,
                     text: Some(full_galley),
                     hold: None,
+                    hold_icon_size,
                 }
             } else {
                 let mut truncated = if let Some(short) = &key.tap.short {
@@ -136,8 +237,10 @@ impl OverlayApp {
                     if fits_width(&short_galley, max_width) {
                         return LabelGalleys {
                             symbol: None,
+                            symbol_icon_size,
                             text: Some(short_galley),
                             hold: None,
+                            hold_icon_size,
                         };
                     }
                     short.clone()
@@ -164,8 +267,10 @@ impl OverlayApp {
                         create_galley(fit_text, egui::FontId::proportional(font.size * scale));
                     LabelGalleys {
                         symbol: None,
+                        symbol_icon_size,
                         text: Some(fitted_text),
                         hold: None,
+                        hold_icon_size,
                     }
                 } else {
                     let mut text_galley = None;
@@ -180,22 +285,26 @@ impl OverlayApp {
                     }
                     LabelGalleys {
                         symbol: None,
+                        symbol_icon_size,
                         text: text_galley,
                         hold: None,
+                        hold_icon_size,
                     }
                 }
             }
         };
 
-        if let Some(hold) = &key.hold {
+        if let Some(icon) = key.hold_modifier_icon {
+            galleys.hold = Some(LabelGraphic::ModifierIcon(icon));
+        } else if let Some(hold) = &key.hold {
             let hold_font = egui::FontId::proportional(0.20 * size * font_scale);
             let hold_galley = create_galley(hold.full.clone(), hold_font.clone());
             if fits_width(&hold_galley, max_width) {
-                galleys.hold = Some(hold_galley);
+                galleys.hold = Some(LabelGraphic::Text(hold_galley));
             } else if let Some(short) = &hold.short {
                 let short_galley = create_galley(short.clone(), hold_font);
                 if fits_width(&short_galley, max_width) {
-                    galleys.hold = Some(short_galley);
+                    galleys.hold = Some(LabelGraphic::Text(short_galley));
                 }
             }
         }
@@ -355,7 +464,7 @@ impl OverlayApp {
                         rect
                     };
 
-                    if let Some(hold_galley) = galleys.hold {
+                    if let Some(hold_graphic) = &galleys.hold {
                         let hold_area_rect = egui::Rect::from_min_max(
                             egui::pos2(rect.left(), rect.bottom() - rect.height() * 0.22),
                             rect.max,
@@ -380,68 +489,59 @@ impl OverlayApp {
                             origin,
                         );
 
-                        let hold_pos = hold_area_rect.center() - hold_galley.rect.center().to_vec2();
-                        Self::add_rotated_shape(
-                            ui.painter(),
-                            egui::Shape::Text(egui::epaint::TextShape::new(
-                                hold_pos,
-                                hold_galley,
-                                font_color.gamma_multiply(0.7),
-                            )),
+                        Self::paint_label_graphic(
+                            ui,
+                            &mut self.ui.modifier_icon_cache.borrow_mut(),
+                            hold_graphic,
+                            galleys.hold_icon_size,
+                            hold_area_rect.center(),
+                            font_color.gamma_multiply(0.7),
                             angle,
-                            origin,
                         );
                     }
 
-                    match (galleys.symbol, galleys.text) {
-                        (Some(symbol_galley), Some(text_galley)) => {
+                    match (galleys.symbol.as_ref(), galleys.text.as_ref()) {
+                        (Some(symbol_graphic), Some(text_galley)) => {
                             let gap = 0.06 * size;
-                            let total_width =
-                                symbol_galley.rect.width() + gap + text_galley.rect.width();
+                            let total_width = Self::graphic_width(symbol_graphic, galleys.symbol_icon_size)
+                                + gap
+                                + text_galley.rect.width();
                             let start_x = main_label_rect.center().x - total_width * 0.5;
+                            let symbol_center_x = start_x
+                                + Self::graphic_width(symbol_graphic, galleys.symbol_icon_size) * 0.5;
+                            let text_center_x =
+                                start_x
+                                    + Self::graphic_width(symbol_graphic, galleys.symbol_icon_size)
+                                    + gap
+                                    + text_galley.rect.width() * 0.5;
 
-                            let text_pos_x = start_x + gap + symbol_galley.rect.width();
+                            Self::paint_label_graphic(
+                                ui,
+                                &mut self.ui.modifier_icon_cache.borrow_mut(),
+                                symbol_graphic,
+                                galleys.symbol_icon_size,
+                                egui::pos2(symbol_center_x, main_label_rect.center().y),
+                                font_color,
+                                angle,
+                            );
                             let text_pos = egui::pos2(
-                                text_pos_x,
+                                text_center_x,
                                 main_label_rect.center().y - text_galley.rect.center().y,
                             );
-                            let sym_pos = egui::pos2(
-                                start_x,
-                                main_label_rect.center().y - symbol_galley.rect.center().y,
-                            );
-                            Self::add_rotated_shape(
-                                ui.painter(),
-                                egui::Shape::Text(egui::epaint::TextShape::new(
-                                    sym_pos,
-                                    symbol_galley,
-                                    font_color,
-                                )),
-                                angle,
-                                origin,
-                            );
-                            Self::add_rotated_shape(
-                                ui.painter(),
-                                egui::Shape::Text(egui::epaint::TextShape::new(
-                                    text_pos,
-                                    text_galley,
-                                    font_color,
-                                )),
-                                angle,
-                                origin,
-                            );
+                            let mut text_shape =
+                                egui::epaint::TextShape::new(text_pos, text_galley.clone(), font_color);
+                            text_shape.angle = angle;
+                            ui.painter().add(egui::Shape::Text(text_shape));
                         }
-                        (Some(symbol_galley), None) => {
-                            let sym_pos =
-                                main_label_rect.center() - symbol_galley.rect.center().to_vec2();
-                            Self::add_rotated_shape(
-                                ui.painter(),
-                                egui::Shape::Text(egui::epaint::TextShape::new(
-                                    sym_pos,
-                                    symbol_galley,
-                                    font_color,
-                                )),
+                        (Some(symbol_graphic), None) => {
+                            Self::paint_label_graphic(
+                                ui,
+                                &mut self.ui.modifier_icon_cache.borrow_mut(),
+                                symbol_graphic,
+                                galleys.symbol_icon_size,
+                                main_label_rect.center(),
+                                font_color,
                                 angle,
-                                origin,
                             );
                         }
                         (None, Some(text_galley)) => {
@@ -451,7 +551,7 @@ impl OverlayApp {
                                 ui.painter(),
                                 egui::Shape::Text(egui::epaint::TextShape::new(
                                     label_pos,
-                                    text_galley,
+                                    text_galley.clone(),
                                     font_color,
                                 )),
                                 angle,

@@ -1,4 +1,5 @@
 use crate::layout_key::{KeycodeKind, Label, LayoutKey};
+use crate::modifier_icons::ModifierIcon;
 use zmk_studio_api::Keycode;
 
 pub fn keycode_to_layout_key(keycode: &Keycode) -> LayoutKey {
@@ -701,49 +702,49 @@ fn keycode_label(keycode: &Keycode) -> Option<LayoutKey> {
         }),
         Keycode::LEFT_CONTROL => Some(LayoutKey {
             tap: Label::new(""),
-            symbol: Some("\u{2388}".to_string()),
+            modifier_icon: Some(ModifierIcon::Control),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::LEFT_SHIFT => Some(LayoutKey {
             tap: Label::new(""),
-            symbol: Some(egui_phosphor::regular::ARROW_FAT_UP.to_string()),
+            modifier_icon: Some(ModifierIcon::Shift),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::LEFT_ALT => Some(LayoutKey {
             tap: Label::new(""),
-            symbol: Some(egui_phosphor::regular::OPTION.to_string()),
+            modifier_icon: Some(ModifierIcon::Option),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::LEFT_COMMAND => Some(LayoutKey {
             tap: Label::new(""),
-            symbol: Some(egui_phosphor::fill::DIAMOND.to_string()),
+            modifier_icon: Some(ModifierIcon::Command),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::RIGHT_CONTROL => Some(LayoutKey {
             tap: Label::default(),
-            symbol: Some("\u{2388}".to_string()),
+            modifier_icon: Some(ModifierIcon::Control),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::RIGHT_SHIFT => Some(LayoutKey {
             tap: Label::default(),
-            symbol: Some(egui_phosphor::regular::ARROW_FAT_UP.to_string()),
+            modifier_icon: Some(ModifierIcon::Shift),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::RIGHT_ALT => Some(LayoutKey {
             tap: Label::default(),
-            symbol: Some(egui_phosphor::regular::OPTION.to_string()),
+            modifier_icon: Some(ModifierIcon::Option),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),
         Keycode::RIGHT_COMMAND => Some(LayoutKey {
             tap: Label::default(),
-            symbol: Some(egui_phosphor::fill::DIAMOND.to_string()),
+            modifier_icon: Some(ModifierIcon::Command),
             kind: KeycodeKind::Modifier,
             ..Default::default()
         }),

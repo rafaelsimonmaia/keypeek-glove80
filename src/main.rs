@@ -8,6 +8,7 @@ mod keyboard;
 mod layout_key;
 #[cfg(target_os = "macos")]
 mod macos_window;
+mod modifier_icons;
 mod overlay_window;
 mod protocols;
 mod qmk_keycode_labels;
