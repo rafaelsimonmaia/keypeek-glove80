@@ -5,7 +5,6 @@ use super::cursor;
 use super::hid_usage::hid_usage_to_layout_key;
 use super::mouse;
 use super::tailorkey;
-use crate::modifier_icons::ModifierIcon;
 
 pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
     behavior_to_layout_key_with_layers(behavior, &[], None)
@@ -59,37 +58,28 @@ pub fn behavior_to_layout_key_with_layers(
                 tap: tap_key.tap,
                 hold: Some(Label::with_short(layer_name, short)),
                 symbol: tap_key.symbol,
-                modifier_icon: tap_key.modifier_icon,
                 kind: KeycodeKind::Special,
                 layer_ref: Some(*layer_id as u8),
                 accent: tap_key.accent,
-                ..Default::default()
             })
         }
         Behavior::ModTap { hold, tap } => {
             let hold_key = hid_usage_to_layout_key(*hold, layer_idx, layer_names);
             let tap_key = hid_usage_to_layout_key(*tap, layer_idx, layer_names);
             let tap_empty = tap_key.tap.is_empty();
-            let hold_modifier_icon = hold.known_keycode().and_then(ModifierIcon::from_keycode);
-            let hold_label = if hold_modifier_icon.is_some() {
-                None
-            } else if let Some(symbol) = hold_key.symbol {
-                Some(Label::new(symbol))
-            } else if !hold_key.tap.is_empty() {
-                Some(hold_key.tap)
+            let hold_label = if let Some(symbol) = hold_key.symbol {
+                Label::new(symbol)
             } else {
-                None
+                hold_key.tap
             };
             Some(LayoutKey {
                 tap: tap_key.tap,
-                hold: hold_label,
-                hold_modifier_icon,
+                hold: Some(hold_label),
                 symbol: if tap_empty {
                     tap_key.symbol
                 } else {
                     None
                 },
-                modifier_icon: tap_key.modifier_icon,
                 kind: KeycodeKind::Modifier,
                 layer_ref: None,
                 accent: tap_key.accent.or(hold_key.accent),

@@ -1,10 +1,8 @@
 use crate::device_discovery::DiscoveredDevice;
-use crate::modifier_icons::ModifierIconCache;
 use crate::settings::Settings;
 use crate::ui_wake::UiWake;
 
 use eframe::egui;
-use std::cell::RefCell;
 use std::time::Instant;
 
 mod connection_flow;
@@ -48,7 +46,6 @@ impl OverlayApp {
                 macos_maximized: false,
                 #[cfg(target_os = "macos")]
                 macos_spaces_configured: false,
-                modifier_icon_cache: RefCell::new(ModifierIconCache::default()),
                 file_dialog: egui_file_dialog::FileDialog::new(),
             },
             settings: SettingsState {

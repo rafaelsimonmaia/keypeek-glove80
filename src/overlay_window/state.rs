@@ -1,27 +1,18 @@
 use crate::connection::ConnectionTask;
 use crate::device_discovery::DiscoveredDevice;
 use crate::keyboard::Keyboard;
-use crate::modifier_icons::{ModifierIcon, ModifierIconCache};
 use crate::protocols::KeyboardDefinition;
 use crate::settings::{ProtocolType, Settings};
-use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use eframe::egui;
 use egui_file_dialog::FileDialog;
 
-pub enum LabelGraphic {
-    Text(std::sync::Arc<egui::Galley>),
-    ModifierIcon(ModifierIcon),
-}
-
 pub struct LabelGalleys {
-    pub symbol: Option<LabelGraphic>,
-    pub symbol_icon_size: f32,
+    pub symbol: Option<std::sync::Arc<egui::Galley>>,
     pub text: Option<std::sync::Arc<egui::Galley>>,
-    pub hold: Option<LabelGraphic>,
-    pub hold_icon_size: f32,
+    pub hold: Option<std::sync::Arc<egui::Galley>>,
 }
 
 pub enum AppConnectionState {
@@ -63,7 +54,6 @@ pub struct UiState {
     pub macos_maximized: bool,
     #[cfg(target_os = "macos")]
     pub macos_spaces_configured: bool,
-    pub modifier_icon_cache: RefCell<ModifierIconCache>,
     pub file_dialog: FileDialog,
 }
 

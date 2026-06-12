@@ -1,16 +1,17 @@
 use crate::layout_key::{KeycodeKind, Label, LayoutKey};
+use crate::modifier_symbols;
 use crate::qmk_keycode_labels::basic::get_basic_layout_key;
 use crate::qmk_keycode_labels::constants::*;
 
 fn modifier_symbol(modifier: u16) -> Option<&'static str> {
     if modifier == QK_LCTL || modifier == QK_RCTL {
-        Some("\u{2388}")
+        Some(modifier_symbols::control_symbol())
     } else if modifier == QK_LSFT || modifier == QK_RSFT {
-        Some(egui_phosphor::regular::ARROW_FAT_UP)
+        Some(modifier_symbols::shift_symbol())
     } else if modifier == QK_LALT || modifier == QK_RALT {
-        Some(egui_phosphor::regular::OPTION)
+        Some(modifier_symbols::option_symbol())
     } else if modifier == QK_LGUI || modifier == QK_RGUI {
-        Some(egui_phosphor::fill::DIAMOND)
+        Some(modifier_symbols::command_symbol())
     } else {
         None
     }

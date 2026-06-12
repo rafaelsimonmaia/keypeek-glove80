@@ -1,10 +1,10 @@
 use crate::layout_key::{KeycodeKind, Label, LayoutKey};
+use crate::modifier_symbols;
 use zmk_studio_api::HidUsage;
 
 use super::cursor;
 use super::keycode_label::keycode_to_layout_key;
 use super::mouse;
-use crate::modifier_icons::ModifierIcon;
 
 pub fn hid_usage_to_layout_key(
     usage: HidUsage,
@@ -77,24 +77,9 @@ pub fn hid_usage_to_layout_key(
         }
     }
 
-    let modifier_labels = usage.modifier_labels();
-    if modifier_labels.len() == 1 {
-        if let Some(icon) = ModifierIcon::from_modifier_label(modifier_labels[0]) {
-            base_key.modifier_icon = Some(icon);
-            base_key.kind = KeycodeKind::Modifier;
-            return base_key;
-        }
-    }
-
     let mut rendered = base_key.tap.full;
-    for modifier in modifier_labels.iter().rev() {
-        let sym = match modifier.as_ref() {
-            "LC" | "RC" => "\u{2388}",
-            "LS" | "RS" => egui_phosphor::regular::ARROW_FAT_UP,
-            "LA" | "RA" => egui_phosphor::regular::OPTION,
-            "LG" | "RG" => egui_phosphor::fill::DIAMOND,
-            _ => modifier,
-        };
+    for modifier in usage.modifier_labels().iter().rev() {
+        let sym = modifier_symbols::modifier_symbol_for_label(modifier.as_ref());
         rendered = format!("{}{}", sym, rendered);
     }
 

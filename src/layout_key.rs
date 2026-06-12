@@ -1,5 +1,3 @@
-use crate::modifier_icons::ModifierIcon;
-
 #[derive(PartialEq, Eq, Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum KeycodeKind {
     #[default]
@@ -62,16 +60,8 @@ pub struct LayoutKey {
     /// Hold action label for hold-tap keys (e.g., "Shift" for MT(LSFT, KC_A))
     pub hold: Option<Label>,
 
-    /// Symbol/icon for the key (Phosphor icon font, or use `modifier_icon` for macOS PNGs)
+    /// Symbol/icon for the key (using Phosphor icon font)
     pub symbol: Option<String>,
-
-    /// Bundled macOS modifier glyph (PNG) for the main key face
-    #[serde(skip)]
-    pub modifier_icon: Option<ModifierIcon>,
-
-    /// Bundled macOS modifier glyph (PNG) for mod-tap / hold strip
-    #[serde(skip)]
-    pub hold_modifier_icon: Option<ModifierIcon>,
 
     /// Visual classification for coloring
     pub kind: KeycodeKind,
@@ -89,8 +79,6 @@ impl Default for LayoutKey {
             tap: Label::default(),
             hold: None,
             symbol: None,
-            modifier_icon: None,
-            hold_modifier_icon: None,
             kind: KeycodeKind::Basic,
             layer_ref: None,
             accent: None,

@@ -8,7 +8,7 @@ mod keyboard;
 mod layout_key;
 #[cfg(target_os = "macos")]
 mod macos_window;
-mod modifier_icons;
+mod modifier_symbols;
 mod overlay_window;
 mod protocols;
 mod qmk_keycode_labels;
@@ -266,6 +266,8 @@ fn main() -> Result<(), eframe::Error> {
             let tray_icon = tray::create_tray_icon();
 
             let mut fonts = egui::FontDefinitions::default();
+            #[cfg(target_os = "macos")]
+            modifier_symbols::register_modifier_glyph_font(&mut fonts);
             egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
             egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Fill);
             cc.egui_ctx.set_fonts(fonts);
