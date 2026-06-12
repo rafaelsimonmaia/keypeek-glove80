@@ -70,6 +70,10 @@ pub trait KeyboardProtocol: Send {
 
     fn get_layer_count(&self) -> Result<usize, Box<dyn Error>>;
 
+    fn get_layer_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     fn read_all_keys(
         &self,
         layers: usize,

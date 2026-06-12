@@ -1,6 +1,7 @@
 mod behavior;
 mod catalog;
 pub mod cursor;
+pub mod finger;
 mod hid_usage;
 pub mod mouse;
 mod keycode_label;

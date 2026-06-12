@@ -28,6 +28,7 @@ fn has_active_momentary_layer(layer_state: u32) -> bool {
 
 pub struct Keyboard {
     pub layout: KeyboardLayout,
+    pub layer_names: Vec<String>,
     pub time_to_hide_overlay: Arc<Mutex<Option<Instant>>>,
     matrix: Arc<Mutex<KeyMatrix>>,
     layer_state: Arc<Mutex<u32>>,
@@ -54,6 +55,7 @@ impl Keyboard {
         let layers = protocol
             .get_layer_count()
             .map_err(|e| format!("Failed to get layer count: {e}"))?;
+        let layer_names = protocol.get_layer_names();
 
         let keys = protocol.read_all_keys(layers, definition.rows, definition.cols);
         let matrix = KeyMatrix::from_layout_keys(keys, definition.rows, definition.cols);
@@ -68,6 +70,7 @@ impl Keyboard {
 
         let keyboard = Keyboard {
             layout,
+            layer_names,
             matrix: Arc::clone(&matrix),
             time_to_hide_overlay: Arc::clone(&time_to_hide_overlay),
             layer_state: Arc::clone(&layer_state),

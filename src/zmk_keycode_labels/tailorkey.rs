@@ -34,7 +34,22 @@ pub fn resolve_unknown(name: &str, param1: u32, param2: u32) -> Option<Behavior>
         return Some(behavior);
     }
 
-    if is_hrm_hold_tap(&name) && is_plausible_mod_tap(param1, param2) {
+    if is_hrm_tap_macro(&name) {
+        let encoded = if param1 != 0 { param1 } else { param2 };
+        let tap = HidUsage::from_encoded(encoded);
+        if tap.known_keycode().is_some() {
+            return Some(Behavior::KeyPress(tap));
+        }
+    }
+
+    if is_hrm_cross_finger_hold_tap(&name) && is_plausible_mod_tap(param1, param2) {
+        return Some(Behavior::ModTap {
+            hold: modifier_hid(param1),
+            tap: HidUsage::from_encoded(param2),
+        });
+    }
+
+    if is_hrm_base_finger_hold_tap(&name) && is_plausible_mod_tap(param1, param2) {
         return Some(Behavior::ModTap {
             hold: modifier_hid(param1),
             tap: HidUsage::from_encoded(param2),
@@ -125,7 +140,26 @@ fn macro_label(name: &str) -> Option<&'static str> {
 }
 
 fn is_hrm_hold_tap(name: &str) -> bool {
-    name.contains("hrm_") && name.contains("_tkz") && name.contains("v1b")
+    name.contains("hrm_") && name.contains("_tkz") && name.contains("v1")
+}
+
+fn is_hrm_tap_macro(name: &str) -> bool {
+    name.contains("hrm_") && name.contains("_tap_v1b")
+}
+
+fn hrm_finger_count(name: &str) -> usize {
+    ["pinky", "ring", "middy", "index"]
+        .iter()
+        .filter(|finger| name.contains(*finger))
+        .count()
+}
+
+fn is_hrm_cross_finger_hold_tap(name: &str) -> bool {
+    is_hrm_hold_tap(name) && !is_hrm_tap_macro(name) && hrm_finger_count(name) >= 2
+}
+
+fn is_hrm_base_finger_hold_tap(name: &str) -> bool {
+    is_hrm_hold_tap(name) && !is_hrm_tap_macro(name) && hrm_finger_count(name) == 1
 }
 
 fn is_layer_hold_tap(name: &str) -> bool {

@@ -66,6 +66,7 @@ pub fn behavior_to_layout_key_with_layers(
         Behavior::ModTap { hold, tap } => {
             let hold_key = hid_usage_to_layout_key(*hold, layer_idx, layer_names);
             let tap_key = hid_usage_to_layout_key(*tap, layer_idx, layer_names);
+            let tap_empty = tap_key.tap.is_empty();
             let hold_label = if let Some(symbol) = hold_key.symbol {
                 Label::new(symbol)
             } else {
@@ -74,7 +75,11 @@ pub fn behavior_to_layout_key_with_layers(
             Some(LayoutKey {
                 tap: tap_key.tap,
                 hold: Some(hold_label),
-                symbol: tap_key.symbol,
+                symbol: if tap_empty {
+                    tap_key.symbol
+                } else {
+                    None
+                },
                 kind: KeycodeKind::Modifier,
                 layer_ref: None,
                 accent: tap_key.accent.or(hold_key.accent),

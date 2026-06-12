@@ -14,6 +14,7 @@ pub struct ZmkProtocol {
     definition: KeyboardDefinition,
     layout_keys: LayerKeys3d,
     layer_count: usize,
+    layer_names: Vec<String>,
 }
 
 impl ZmkProtocol {
@@ -30,13 +31,15 @@ impl ZmkProtocol {
                 "Failed to connect HID ({vid:04x}:{pid:04x}) after reappearance: {e}"
             ))
         })?;
-        let (definition, layout_keys, layer_count) = build_from_zmk_data(vid, pid, zmk_data)?;
+        let (definition, layout_keys, layer_count, layer_names) =
+            build_from_zmk_data(vid, pid, zmk_data)?;
 
         Ok(Self {
             hid_device,
             definition,
             layout_keys,
             layer_count,
+            layer_names,
         })
     }
 }
@@ -102,6 +105,10 @@ impl KeyboardProtocol for ZmkProtocol {
         Ok(self.layer_count)
     }
 
+    fn get_layer_names(&self) -> Vec<String> {
+        self.layer_names.clone()
+    }
+
     fn read_all_keys(&self, _layers: usize, _rows: usize, _cols: usize) -> LayerKeys3d {
         self.layout_keys.clone()
     }
@@ -119,7 +126,7 @@ fn build_from_zmk_data(
     vid: u16,
     pid: u16,
     data: ZmkData,
-) -> Result<(KeyboardDefinition, LayerKeys3d, usize), Box<dyn Error>> {
+) -> Result<(KeyboardDefinition, LayerKeys3d, usize, Vec<String>), Box<dyn Error>> {
     const ACTIVE_LAYOUT_NAME: &str = "active physical layout";
 
     let active_idx = data.physical_layouts.active_layout_index as usize;
@@ -193,5 +200,5 @@ fn build_from_zmk_data(
         layout_keys_3d.push(vec![row]);
     }
 
-    Ok((definition, layout_keys_3d, layer_count))
+    Ok((definition, layout_keys_3d, layer_count, data.layer_names))
 }

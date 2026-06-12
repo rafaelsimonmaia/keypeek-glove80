@@ -2,7 +2,7 @@ use super::state::LabelGalleys;
 use super::OverlayApp;
 use crate::keyboard::Keyboard;
 use crate::layout_key::{KeyAccent, KeycodeKind, LayoutKey};
-use crate::zmk_keycode_labels::{cursor, mouse};
+use crate::zmk_keycode_labels::{cursor, finger, mouse};
 use crate::settings::ThemeColor;
 use eframe::egui::{self, Window};
 
@@ -301,6 +301,15 @@ impl OverlayApp {
                     let layout_key = keyboard
                         .get_key(effective_layer as usize, key.row, key.col)
                         .unwrap_or_default();
+
+                    let key_center_x = (key.x + key.w / 2.0) * size;
+                    let layout_key = finger::apply_finger_layer_casing(
+                        &layout_key,
+                        effective_layer as usize,
+                        &keyboard.layer_names,
+                        key_center_x,
+                        layout_size.0 * size,
+                    );
 
                     let (fill_color, stroke_color, border_thickness, font_color) = self
                         .get_keycode_color(
