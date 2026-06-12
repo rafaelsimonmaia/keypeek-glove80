@@ -112,7 +112,6 @@ impl OverlayApp {
 
         let create_label_galley = |text: &str, base_font: &egui::FontId| {
             if modifier_symbols::uses_apple_symbols()
-                && modifier_symbols::modifier_glyph_font_available()
                 && modifier_symbols::contains_mac_modifier(text)
                 && !modifier_symbols::is_mac_modifier_only(text)
             {

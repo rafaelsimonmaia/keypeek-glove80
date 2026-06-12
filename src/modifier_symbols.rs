@@ -1,6 +1,7 @@
 //! Platform-specific keyboard modifier glyphs.
 //!
-//! macOS: Unicode ⌃⌥⇧⌘ in a dedicated Apple Symbols font (not the main Proportional stack).
+//! macOS: Unicode ⌃⌥⇧⌘ in the system Apple Symbols font (not the main Proportional stack).
+//! The font is loaded from `/System/Library/Fonts/Apple Symbols.ttf` at runtime only.
 //! Everything else keeps the original Proportional + Phosphor rendering.
 
 pub const MAC_CONTROL: &str = "\u{2303}";
@@ -26,7 +27,7 @@ const MODIFIER_FONT_PATHS: &[&str] = &["/System/Library/Fonts/Apple Symbols.ttf"
 
 #[cfg(target_os = "macos")]
 pub fn uses_apple_symbols() -> bool {
-    true
+    modifier_glyph_font_available()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -99,7 +100,7 @@ pub fn contains_mac_modifier(text: &str) -> bool {
 }
 
 pub fn font_id_for_modifier_glyph(size: f32) -> eframe::egui::FontId {
-    if uses_apple_symbols() && modifier_glyph_font_available() {
+    if uses_apple_symbols() {
         eframe::egui::FontId::new(
             size,
             eframe::egui::FontFamily::Name(MODIFIER_GLYPH_FONT.into()),
@@ -150,9 +151,8 @@ pub fn register_modifier_glyph_font(fonts: &mut eframe::egui::FontDefinitions) {
         }
     }
 
-    install_modifier_glyph_font(
-        fonts,
-        include_bytes!("../resources/AppleSymbols.ttf").to_vec(),
+    eprintln!(
+        "Warning: Apple Symbols font not found; modifier keys will use Phosphor icons."
     );
 }
 
@@ -162,6 +162,12 @@ mod tests {
 
     #[test]
     fn modifier_symbols_match_platform() {
+        #[cfg(target_os = "macos")]
+        {
+            let mut fonts = eframe::egui::FontDefinitions::default();
+            register_modifier_glyph_font(&mut fonts);
+        }
+
         if uses_apple_symbols() {
             assert_eq!(option_symbol(), MAC_OPTION);
             assert_eq!(command_symbol(), MAC_COMMAND);
