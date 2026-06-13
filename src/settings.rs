@@ -174,7 +174,13 @@ pub struct Settings {
     pub margin: u32,
     pub theme: ThemeSettings,
     pub show_on_layer_change: bool,
+    /// Saved device preference (used when remember_default_device is enabled).
+    pub default_connection: Option<ConnectionSpec>,
+    /// Active session connection spec (set while connected).
     pub last_connection: Option<ConnectionSpec>,
+    pub remember_default_device: bool,
+    pub auto_connect_on_launch: bool,
+    pub launch_at_login: bool,
 }
 
 impl Default for Settings {
@@ -188,7 +194,11 @@ impl Default for Settings {
             margin: 10,
             theme: ThemeSettings::default(),
             show_on_layer_change: true,
+            default_connection: None,
             last_connection: None,
+            remember_default_device: true,
+            auto_connect_on_launch: true,
+            launch_at_login: false,
         }
     }
 }
@@ -248,13 +258,31 @@ impl Settings {
             "show_on_layer_change",
             self.show_on_layer_change.to_string(),
         );
+        section.set(
+            "remember_default_device",
+            self.remember_default_device.to_string(),
+        );
+        section.set(
+            "auto_connect_on_launch",
+            self.auto_connect_on_launch.to_string(),
+        );
+        section.set(
+            "launch_at_login",
+            self.launch_at_login.to_string(),
+        );
+        if let Some(conn) = &self.default_connection {
+            if let Ok(json) = serde_json::to_string(conn) {
+                section.set("default_connection", json);
+            }
+        } else {
+            section.delete(&String::from("default_connection"));
+        }
         if let Some(conn) = &self.last_connection {
             if let Ok(json) = serde_json::to_string(conn) {
                 section.set("last_connection", json);
             }
         } else {
-            let key = String::from("last_connection");
-            section.delete(&key);
+            section.delete(&String::from("last_connection"));
         }
         for (index, color) in self.theme.layer_colors.iter().enumerate() {
             section.set(format!("layer_color_{index}"), color.to_string());
@@ -296,11 +324,25 @@ impl Settings {
         if let Some(val) = section.get("show_on_layer_change") {
             s.show_on_layer_change = val.parse().unwrap_or(s.show_on_layer_change);
         }
-        if let Some(val) = section
+        if let Some(val) = section.get("remember_default_device") {
+            s.remember_default_device = val.parse().unwrap_or(s.remember_default_device);
+        }
+        if let Some(val) = section.get("auto_connect_on_launch") {
+            s.auto_connect_on_launch = val.parse().unwrap_or(s.auto_connect_on_launch);
+        }
+        if let Some(val) = section.get("launch_at_login") {
+            s.launch_at_login = val.parse().unwrap_or(s.launch_at_login);
+        }
+        s.default_connection = section
+            .get("default_connection")
+            .filter(|val| !val.trim().is_empty())
+            .and_then(|val| serde_json::from_str(val).ok());
+        s.last_connection = section
             .get("last_connection")
             .filter(|val| !val.trim().is_empty())
-        {
-            s.last_connection = serde_json::from_str(val).ok();
+            .and_then(|val| serde_json::from_str(val).ok());
+        if s.default_connection.is_none() {
+            s.default_connection = s.last_connection.clone();
         }
         for index in 0..s.theme.layer_colors.len() {
             if let Some(val) = section.get(&format!("layer_color_{index}")) {

@@ -8,6 +8,7 @@ mod fonts;
 mod key_matrix;
 mod keymap_cache;
 mod keyboard;
+mod launch_at_login;
 mod layout_key;
 #[cfg(target_os = "macos")]
 mod macos_window;
@@ -22,7 +23,7 @@ mod zmk_keycode_labels;
 
 use clap::Parser;
 use cli::{parse_vid_pid, Cli};
-use device_discovery::discover_devices;
+use crate::device_discovery::discover_devices;
 use eframe::egui;
 use interprocess::local_socket::{prelude::*, GenericNamespaced, ListenerOptions, Stream};
 use overlay_window::OverlayApp;
@@ -192,13 +193,20 @@ fn main() -> Result<(), eframe::Error> {
 
     let mut settings = Settings::load().unwrap_or_default();
 
+    #[cfg(target_os = "macos")]
+    if settings.launch_at_login && !launch_at_login::is_registered() {
+        if launch_at_login::set_enabled(true).is_err() {
+            settings.launch_at_login = false;
+        }
+    }
+
     // Override settings with CLI flags
     if let Some(json_path) = cli.via {
-        settings.last_connection = Some(ConnectionSpec::Via { json_path });
+        settings.default_connection = Some(ConnectionSpec::Via { json_path });
     } else if let Some(vial_str) = cli.vial {
         match parse_vid_pid(&vial_str) {
             Ok((vid, pid)) => {
-                settings.last_connection = Some(ConnectionSpec::Vial { vid, pid });
+                settings.default_connection = Some(ConnectionSpec::Vial { vid, pid });
             }
             Err(err) => {
                 eprintln!(
@@ -235,7 +243,7 @@ fn main() -> Result<(), eframe::Error> {
                 ZmkTransportConfig::Serial("AUTO".to_string())
             }
         };
-        settings.last_connection = Some(ConnectionSpec::Zmk {
+        settings.default_connection = Some(ConnectionSpec::Zmk {
             vid,
             pid,
             transport,

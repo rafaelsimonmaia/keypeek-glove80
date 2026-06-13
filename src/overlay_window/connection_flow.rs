@@ -38,6 +38,18 @@ impl OverlayApp {
                 }
             }
             self.ui.settings_error = None;
+            self.maybe_persist_default_device();
+        }
+    }
+
+    pub(super) fn maybe_persist_default_device(&mut self) {
+        if !self.settings.draft.remember_default_device {
+            return;
+        }
+        if let Ok(spec) = self.build_connection_spec() {
+            self.settings.active.default_connection = Some(spec.clone());
+            self.settings.draft.default_connection = Some(spec);
+            self.persist_settings();
         }
     }
 
@@ -105,8 +117,12 @@ impl OverlayApp {
         self.ui.settings_error = None;
         self.ui.settings_warning = None;
 
-        self.settings.active.last_connection = Some(connected.spec);
+        self.settings.active.last_connection = Some(connected.spec.clone());
         self.settings.draft.last_connection = self.settings.active.last_connection.clone();
+        if self.settings.active.remember_default_device {
+            self.settings.active.default_connection = Some(connected.spec);
+            self.settings.draft.default_connection = self.settings.active.default_connection.clone();
+        }
         self.persist_settings();
     }
 

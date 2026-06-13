@@ -7,6 +7,8 @@ use std::time::Instant;
 
 impl OverlayApp {
     pub(super) fn apply_live_visual_settings(&mut self) {
+        self.apply_startup_settings_changes();
+
         let old_timeout = self.settings.active.timeout;
         let changed = self.settings.active.size != self.settings.draft.size
             || self.settings.active.font_size_multiplier
@@ -44,6 +46,37 @@ impl OverlayApp {
         }
 
         self.persist_settings();
+    }
+
+    fn apply_startup_settings_changes(&mut self) {
+        if self.settings.active.remember_default_device != self.settings.draft.remember_default_device
+            || self.settings.active.auto_connect_on_launch
+                != self.settings.draft.auto_connect_on_launch
+        {
+            let remember_turned_on = self.settings.draft.remember_default_device
+                && !self.settings.active.remember_default_device;
+            self.settings.active.remember_default_device =
+                self.settings.draft.remember_default_device;
+            self.settings.active.auto_connect_on_launch = self.settings.draft.auto_connect_on_launch;
+            if remember_turned_on {
+                self.maybe_persist_default_device();
+            }
+            self.persist_settings();
+        }
+
+        if self.settings.active.launch_at_login != self.settings.draft.launch_at_login {
+            let wanted = self.settings.draft.launch_at_login;
+            match crate::launch_at_login::set_enabled(wanted) {
+                Ok(()) => {
+                    self.settings.active.launch_at_login = wanted;
+                }
+                Err(message) => {
+                    self.settings.draft.launch_at_login = self.settings.active.launch_at_login;
+                    self.ui.settings_warning = Some(message);
+                }
+            }
+            self.persist_settings();
+        }
     }
 
     pub(super) fn apply_live_layout_settings(&mut self) {

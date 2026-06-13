@@ -71,8 +71,15 @@ impl OverlayApp {
             },
         };
 
-        if let Some(spec) = app.settings.active.last_connection.clone() {
-            app.begin_connect_with_spec(spec);
+        if let Some(spec) = app.settings.active.default_connection.clone() {
+            if let Some(idx) =
+                crate::device_discovery::index_for_spec(&app.connect.available_devices, &spec)
+            {
+                app.select_device(idx);
+            }
+            if app.settings.active.auto_connect_on_launch {
+                app.begin_connect_with_spec(spec);
+            }
         }
 
         app

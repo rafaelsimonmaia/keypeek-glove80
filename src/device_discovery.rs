@@ -1,4 +1,5 @@
 use crate::protocols::zmk_rpc;
+use crate::protocols::{ConnectionSpec, ZmkTransportConfig};
 use std::collections::HashSet;
 
 const VIA_USAGE_PAGE: u16 = 0xff60;
@@ -216,6 +217,36 @@ fn is_possible_ble_match(hid: &HidInfo, ble_name: &str) -> bool {
         && (hid_norm.contains(&ble_norm) || ble_norm.contains(&hid_norm))
 }
 
+pub fn index_for_spec(devices: &[DiscoveredDevice], spec: &ConnectionSpec) -> Option<usize> {
+    devices
+        .iter()
+        .position(|device| device_matches_spec(device, spec))
+}
+
+fn device_matches_spec(device: &DiscoveredDevice, spec: &ConnectionSpec) -> bool {
+    match spec {
+        ConnectionSpec::Vial { vid, pid } => {
+            device.kind == DeviceKind::Vial && device.vid == *vid && device.pid == *pid
+        }
+        ConnectionSpec::Zmk {
+            vid,
+            pid,
+            transport,
+        } => {
+            if device.kind != DeviceKind::Zmk || device.vid != *vid || device.pid != *pid {
+                return false;
+            }
+            match transport {
+                ZmkTransportConfig::Serial(port) => {
+                    device.serial_port.as_deref() == Some(port.as_str())
+                }
+                ZmkTransportConfig::Ble(id) => device.ble_device_id.as_deref() == Some(id.as_str()),
+            }
+        }
+        ConnectionSpec::Via { .. } => false,
+    }
+}
+
 fn find_matching_hid_for_ble<'a>(all_hid: &'a [HidInfo], ble_name: &str) -> Option<&'a HidInfo> {
     // Prefer non-VIA HID interfaces when available, but fall back to VIA interfaces.
     // On macOS, BLE keyboards can be exposed only through a VIA usage-page interface.
@@ -252,8 +283,8 @@ fn is_probable_zmk_hid(dev: &HidInfo) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        find_matching_hid_for_ble, is_possible_ble_match, is_probable_zmk_hid, DeviceKind,
-        DiscoveredDevice, HidInfo, VIA_USAGE_PAGE,
+        find_matching_hid_for_ble, index_for_spec, is_possible_ble_match, is_probable_zmk_hid,
+        DeviceKind, DiscoveredDevice, HidInfo, VIA_USAGE_PAGE,
     };
 
     #[test]
@@ -342,6 +373,26 @@ mod tests {
         let hid = [via_hid, non_via_hid];
         let match_hid = find_matching_hid_for_ble(&hid, "Corne");
         assert_eq!(match_hid.map(|h| h.usage_page), Some(0x0001));
+    }
+
+    #[test]
+    fn index_for_spec_matches_zmk_ble_device() {
+        use crate::protocols::{ConnectionSpec, ZmkTransportConfig};
+
+        let devices = vec![DiscoveredDevice {
+            base_name: "Glove80".into(),
+            vid: 0x16c0,
+            pid: 0x27db,
+            serial_port: None,
+            ble_device_id: Some("device-abc".into()),
+            kind: DeviceKind::Zmk,
+        }];
+        let spec = ConnectionSpec::Zmk {
+            vid: 0x16c0,
+            pid: 0x27db,
+            transport: ZmkTransportConfig::Ble("device-abc".into()),
+        };
+        assert_eq!(index_for_spec(&devices, &spec), Some(0));
     }
 
     #[test]

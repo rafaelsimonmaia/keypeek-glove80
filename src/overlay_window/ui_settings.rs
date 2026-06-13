@@ -132,6 +132,32 @@ impl OverlayApp {
                             });
                             ui.end_row();
 
+                            ui.label("Remember device");
+                            ui.checkbox(
+                                &mut self.settings.draft.remember_default_device,
+                                "Save selected device as default",
+                            );
+                            ui.end_row();
+
+                            ui.label("Auto-connect");
+                            ui.add_enabled_ui(self.settings.draft.remember_default_device, |ui| {
+                                ui.checkbox(
+                                    &mut self.settings.draft.auto_connect_on_launch,
+                                    "Connect to default device on launch",
+                                );
+                            });
+                            ui.end_row();
+
+                            #[cfg(target_os = "macos")]
+                            {
+                                ui.label("Launch at login");
+                                ui.checkbox(
+                                    &mut self.settings.draft.launch_at_login,
+                                    "Open KeyPeek automatically at login",
+                                );
+                                ui.end_row();
+                            }
+
                             ui.label("Layout");
                             ui.horizontal(|ui| {
                                 let layout_enabled = !self.session.layout_names.is_empty();
