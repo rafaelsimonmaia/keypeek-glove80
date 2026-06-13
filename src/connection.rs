@@ -1,9 +1,11 @@
+use crate::connect_profile;
 use crate::keyboard::Keyboard;
-use crate::protocols::{connect_protocol, ConnectionSpec, KeyboardDefinition, KeyboardProtocol};
+use crate::protocols::{connect_protocol, ConnectionSpec, KeyboardDefinition, KeyboardProtocol, KeymapFetchMode};
 use crate::ui_wake::UiWake;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, TryRecvError};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 const ZMK_LOCKED_ERROR: &str = "Device is locked. Please press the ZMK Studio unlock key combination on your keyboard, then click Connect again.";
 
@@ -11,11 +13,15 @@ pub struct ConnectionRequest {
     pub spec: ConnectionSpec,
     pub timeout: i64,
     pub layout_name: Option<String>,
+    pub keymap_fetch: KeymapFetchMode,
 }
 
 impl ConnectionRequest {
-    fn connect_protocol(&self) -> Result<Box<dyn KeyboardProtocol>, String> {
-        connect_protocol(&self.spec).map_err(|e| format_connect_error(&self.spec, &e.to_string()))
+    fn connect_protocol(
+        &self,
+    ) -> Result<(Box<dyn KeyboardProtocol>, Option<SystemTime>), String> {
+        connect_protocol(&self.spec, self.keymap_fetch)
+            .map_err(|e| format_connect_error(&self.spec, &e.to_string()))
     }
 
     fn pick_layout_name(&self, layout_names: &[String]) -> Result<String, String> {
@@ -50,6 +56,7 @@ pub struct ConnectedState {
     pub layout_names: Vec<String>,
     pub selected_layout_name: String,
     pub keyboard: Keyboard,
+    pub keymap_fetched_at: Option<SystemTime>,
 }
 
 pub struct ConnectionTask {
@@ -64,7 +71,9 @@ impl ConnectionTask {
     ) -> Self {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
+            connect_profile::begin_session("connect");
             let result = build_connected_state(request, ui_wake.clone(), manual_visible);
+            connect_profile::end_session();
             let _ = tx.send(result);
             ui_wake.request_repaint();
         });
@@ -87,12 +96,20 @@ pub fn build_connected_state(
     ui_wake: UiWake,
     manual_visible: Arc<AtomicBool>,
 ) -> Result<ConnectedState, String> {
-    let protocol = request.connect_protocol()?;
+    connect_profile::checkpoint("connect_protocol_start");
+    let (protocol, keymap_fetched_at) = request.connect_protocol()?;
+    connect_profile::checkpoint("connect_protocol_done");
 
+    connect_profile::checkpoint("get_layout_names");
     let layout_names = protocol.get_layout_definition().get_layout_names();
     let selected_layout_name = request.pick_layout_name(&layout_names)?;
+    connect_profile::checkpoint_note(
+        "pick_layout_name",
+        Some(format!("layout={selected_layout_name}")),
+    );
     let definition = protocol.get_layout_definition().clone();
 
+    connect_profile::checkpoint("keyboard_new_start");
     let keyboard = Keyboard::new(
         protocol,
         selected_layout_name.clone(),
@@ -101,6 +118,7 @@ pub fn build_connected_state(
         manual_visible,
     )
     .map_err(|e| format!("Failed to create keyboard: {e}"))?;
+    connect_profile::checkpoint("keyboard_new_done");
 
     Ok(ConnectedState {
         spec: request.spec,
@@ -108,5 +126,6 @@ pub fn build_connected_state(
         layout_names,
         selected_layout_name,
         keyboard,
+        keymap_fetched_at,
     })
 }

@@ -1,6 +1,8 @@
+use crate::connect_profile;
+use crate::keymap_cache::{self, CachedZmkKeymap};
 use super::layout_geometry::flattened_top_left_after_center_rotation;
 use super::zmk_rpc::{self, ZmkData, ZmkTransport};
-use super::{Key, KeyboardDefinition, KeyboardLayout, KeyboardProtocol};
+use super::{Key, KeyboardDefinition, KeyboardLayout, KeyboardProtocol, KeymapFetchMode};
 use crate::layout_key::LayoutKey;
 use hidapi::{HidApi, HidDevice};
 use std::error::Error;
@@ -22,24 +24,97 @@ impl ZmkProtocol {
         vid: u16,
         pid: u16,
         transport: &ZmkTransport,
-    ) -> Result<Self, Box<dyn Error>> {
+        keymap_fetch: KeymapFetchMode,
+    ) -> Result<(Self, Option<std::time::SystemTime>), Box<dyn Error>> {
+        let cache_key = keymap_cache::cache_key(vid, pid, transport);
+
+        if keymap_fetch == KeymapFetchMode::UseCache {
+            if let Some(cached) = keymap_cache::load(&cache_key) {
+                connect_profile::checkpoint_note("keymap_cache_hit", Some(cache_key.clone()));
+                let fetched_at = cached.fetched_at();
+                let protocol = Self::connect_hid_with_cache(vid, pid, cached)?;
+                return Ok((protocol, fetched_at));
+            }
+            connect_profile::checkpoint("keymap_cache_miss");
+        } else {
+            connect_profile::checkpoint("keymap_cache_force_refresh");
+            let _ = keymap_cache::remove(&cache_key);
+        }
+
+        connect_profile::checkpoint("fetch_zmk_data_start");
         let zmk_data = zmk_rpc::fetch_zmk_data(transport)?;
+        connect_profile::checkpoint("fetch_zmk_data_done");
+
+        connect_profile::checkpoint("hid_wait_start");
         wait_for_hid_reappearance(vid, pid, ZMK_USAGE_PAGE, Duration::from_secs(8))
             .map_err(std::io::Error::other)?;
+        connect_profile::checkpoint("hid_wait_done");
+
+        connect_profile::checkpoint("hid_open_start");
         let hid_device = open_zmk_hid(vid, pid).map_err(|e| {
             std::io::Error::other(format!(
                 "Failed to connect HID ({vid:04x}:{pid:04x}) after reappearance: {e}"
             ))
         })?;
+        connect_profile::checkpoint("hid_open_done");
+
+        connect_profile::checkpoint("build_from_zmk_data_start");
         let (definition, layout_keys, layer_count, layer_names) =
             build_from_zmk_data(vid, pid, zmk_data)?;
+        connect_profile::checkpoint("build_from_zmk_data_done");
+
+        let fetched_at_secs = keymap_cache::now_secs();
+        let cache_entry = CachedZmkKeymap {
+            schema_version: keymap_cache::SCHEMA_VERSION,
+            fetched_at_secs,
+            definition: definition.clone(),
+            layout_keys: layout_keys.clone(),
+            layer_count,
+            layer_names: layer_names.clone(),
+        };
+        if let Err(e) = keymap_cache::save(&cache_key, &cache_entry) {
+            eprintln!("Failed to save keymap cache: {e}");
+        }
+
+        let fetched_at = cache_entry.fetched_at();
+        Ok((
+            Self {
+                hid_device,
+                definition,
+                layout_keys,
+                layer_count,
+                layer_names,
+            },
+            fetched_at,
+        ))
+    }
+
+    fn connect_hid_with_cache(
+        vid: u16,
+        pid: u16,
+        cached: CachedZmkKeymap,
+    ) -> Result<Self, Box<dyn Error>> {
+        connect_profile::checkpoint("fetch_zmk_data_skipped_cache");
+
+        connect_profile::checkpoint("hid_wait_start");
+        wait_for_hid_reappearance(vid, pid, ZMK_USAGE_PAGE, Duration::from_secs(8))
+            .map_err(std::io::Error::other)?;
+        connect_profile::checkpoint("hid_wait_done");
+
+        connect_profile::checkpoint("hid_open_start");
+        let hid_device = open_zmk_hid(vid, pid).map_err(|e| {
+            std::io::Error::other(format!(
+                "Failed to connect HID ({vid:04x}:{pid:04x}) after reappearance: {e}"
+            ))
+        })?;
+        connect_profile::checkpoint("hid_open_done");
 
         Ok(Self {
             hid_device,
-            definition,
-            layout_keys,
-            layer_count,
-            layer_names,
+            definition: cached.definition,
+            layout_keys: cached.layout_keys,
+            layer_count: cached.layer_count,
+            layer_names: cached.layer_names,
         })
     }
 }

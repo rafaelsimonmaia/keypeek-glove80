@@ -90,6 +90,13 @@ pub enum ZmkTransportConfig {
     Ble(String),
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum KeymapFetchMode {
+    #[default]
+    UseCache,
+    ForceRefresh,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ConnectionSpec {
     Via {
@@ -108,15 +115,16 @@ pub enum ConnectionSpec {
 
 pub fn connect_protocol(
     spec: &ConnectionSpec,
-) -> Result<Box<dyn KeyboardProtocol>, Box<dyn Error>> {
+    keymap_fetch: KeymapFetchMode,
+) -> Result<(Box<dyn KeyboardProtocol>, Option<std::time::SystemTime>), Box<dyn Error>> {
     match spec {
         ConnectionSpec::Via { json_path } => {
             let protocol = ViaProtocol::connect(json_path)?;
-            Ok(Box::new(protocol))
+            Ok((Box::new(protocol), None))
         }
         ConnectionSpec::Vial { vid, pid } => {
             let protocol = VialProtocol::connect(*vid, *pid)?;
-            Ok(Box::new(protocol))
+            Ok((Box::new(protocol), None))
         }
         ConnectionSpec::Zmk {
             vid,
@@ -131,8 +139,9 @@ pub fn connect_protocol(
                     zmk_rpc::ZmkTransport::BleDevice(device_id.clone())
                 }
             };
-            let protocol = ZmkProtocol::connect_live(*vid, *pid, &zmk_transport)?;
-            Ok(Box::new(protocol))
+            let (protocol, fetched_at) =
+                ZmkProtocol::connect_live(*vid, *pid, &zmk_transport, keymap_fetch)?;
+            Ok((Box::new(protocol), fetched_at))
         }
     }
 }

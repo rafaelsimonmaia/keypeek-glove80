@@ -1,10 +1,12 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod cli;
+mod connect_profile;
 mod connection;
 mod device_discovery;
 mod dump_keymap;
 mod fonts;
 mod key_matrix;
+mod keymap_cache;
 mod keyboard;
 mod layout_key;
 #[cfg(target_os = "macos")]
@@ -78,6 +80,7 @@ fn send_command_to_running_instance(cli: &Cli, mut stream: Stream) -> Result<(),
 
 fn main() -> Result<(), eframe::Error> {
     let cli = Cli::parse();
+    connect_profile::init(cli.connect_profile);
 
     if cli.list_ble {
         if let Err(e) = dump_keymap::list_ble_devices() {
@@ -239,7 +242,11 @@ fn main() -> Result<(), eframe::Error> {
         });
     }
 
-    let available_devices = discover_devices();
+    let available_devices = connect_profile::time_block(
+        "discover_devices",
+        discover_devices,
+        |devices| Some(format!("{} devices", devices.len())),
+    );
 
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow, // Use glow renderer for transparent background (https://github.com/emilk/egui/issues/4451)

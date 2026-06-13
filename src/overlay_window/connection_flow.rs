@@ -2,7 +2,7 @@ use super::state::{AppConnectionState, ConnectionDraft, ZmkTransportDraft};
 use super::OverlayApp;
 use crate::connection::{ConnectedState, ConnectionRequest, ConnectionTask};
 use crate::device_discovery::DeviceKind;
-use crate::protocols::{ConnectionSpec, ZmkTransportConfig};
+use crate::protocols::{ConnectionSpec, KeymapFetchMode, ZmkTransportConfig};
 use std::sync::atomic::Ordering;
 
 impl OverlayApp {
@@ -92,6 +92,7 @@ impl OverlayApp {
         self.session.layout_names = connected.layout_names;
         self.session.active_layout_name = connected.selected_layout_name.clone();
         self.session.draft_layout_name = connected.selected_layout_name;
+        self.session.keymap_fetched_at = connected.keymap_fetched_at;
         self.session.connected_definition = Some(connected.definition);
 
         let keyboard = connected.keyboard;
@@ -115,6 +116,7 @@ impl OverlayApp {
         self.session.active_layout_name.clear();
         self.session.draft_layout_name.clear();
         self.session.connected_definition = None;
+        self.session.keymap_fetched_at = None;
         self.session.has_connected = false;
 
         self.settings.active.last_connection = None;
@@ -153,6 +155,7 @@ impl OverlayApp {
             spec,
             timeout: self.settings.draft.timeout,
             layout_name: None,
+            keymap_fetch: KeymapFetchMode::UseCache,
         };
 
         self.connect.pending_connect = Some(ConnectionTask::start(
@@ -184,6 +187,7 @@ impl OverlayApp {
             } else {
                 Some(self.session.draft_layout_name.clone())
             },
+            keymap_fetch: KeymapFetchMode::UseCache,
         };
 
         self.connect.pending_connect = Some(ConnectionTask::start(
@@ -211,5 +215,39 @@ impl OverlayApp {
             }
             None => {}
         }
+    }
+
+    pub(super) fn refresh_keymap_from_ui(&mut self) {
+        if self.connect.pending_connect.is_some() {
+            return;
+        }
+
+        let Some(spec) = self.settings.active.last_connection.clone() else {
+            return;
+        };
+        if !matches!(spec, ConnectionSpec::Zmk { .. }) {
+            return;
+        }
+
+        let layout_name = if self.session.active_layout_name.is_empty() {
+            None
+        } else {
+            Some(self.session.active_layout_name.clone())
+        };
+
+        let request = ConnectionRequest {
+            spec,
+            timeout: self.settings.draft.timeout,
+            layout_name,
+            keymap_fetch: KeymapFetchMode::ForceRefresh,
+        };
+
+        self.connect.pending_connect = Some(ConnectionTask::start(
+            request,
+            self.ui_wake.clone(),
+            self.ui.manual_visible.clone(),
+        ));
+        self.ui.settings_error = None;
+        self.ui.settings_warning = Some("Refreshing keymap from device…".to_string());
     }
 }

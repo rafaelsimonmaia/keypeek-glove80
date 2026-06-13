@@ -1,5 +1,7 @@
 use super::state::AppConnectionState;
 use super::OverlayApp;
+use crate::keymap_cache;
+use crate::protocols::ConnectionSpec;
 use crate::settings::WindowPosition;
 use eframe::egui::{self, Window};
 
@@ -158,6 +160,56 @@ impl OverlayApp {
                                 ui.allocate_space(egui::vec2(RIGHT_COLUMN_WIDTH, 20.0));
                             });
                             ui.end_row();
+
+                            let is_zmk_connected = connection_locked
+                                && matches!(
+                                    self.settings.active.last_connection,
+                                    Some(ConnectionSpec::Zmk { .. })
+                                );
+                            if is_zmk_connected {
+                                ui.label("Keymap cache");
+                                ui.horizontal(|ui| {
+                                    let status = self
+                                        .session
+                                        .keymap_fetched_at
+                                        .map(keymap_cache::format_age)
+                                        .unwrap_or_else(|| "Not cached".to_string());
+                                    let connect_in_progress =
+                                        self.connect.pending_connect.is_some();
+                                    let status_width = (ui.available_width()
+                                        - RIGHT_COLUMN_WIDTH
+                                        - control_spacing)
+                                        .max(120.0);
+                                    ui.add_enabled_ui(false, |ui| {
+                                        ui.set_min_width(status_width);
+                                        ui.weak(status);
+                                    });
+
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(RIGHT_COLUMN_WIDTH, 20.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            let label = if connect_in_progress {
+                                                "Refreshing…"
+                                            } else {
+                                                "Refresh"
+                                            };
+                                            ui.add_enabled_ui(!connect_in_progress, |ui| {
+                                                if ui
+                                                    .add_sized(
+                                                        [RIGHT_COLUMN_WIDTH, 20.0],
+                                                        egui::Button::new(label),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.refresh_keymap_from_ui();
+                                                }
+                                            });
+                                        },
+                                    );
+                                });
+                                ui.end_row();
+                            }
                         });
                 });
 

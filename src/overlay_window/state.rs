@@ -5,6 +5,7 @@ use crate::protocols::KeyboardDefinition;
 use crate::settings::{ProtocolType, Settings};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::SystemTime;
 
 use eframe::egui;
 use egui_file_dialog::FileDialog;
@@ -69,6 +70,7 @@ pub struct SessionState {
     pub layout_names: Vec<String>,
     pub active_layout_name: String,
     pub draft_layout_name: String,
+    pub keymap_fetched_at: Option<SystemTime>,
 }
 
 pub struct ConnectDraftState {

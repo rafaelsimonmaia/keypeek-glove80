@@ -38,6 +38,10 @@ pub struct Cli {
     /// List ZMK BLE devices (use with --dump-keymap to pick --ble id)
     #[arg(long)]
     pub list_ble: bool,
+
+    /// Log connect timing checkpoints to stderr and connect-profile.log
+    #[arg(long)]
+    pub connect_profile: bool,
 }
 
 pub fn parse_vid_pid(s: &str) -> Result<(u16, u16), String> {

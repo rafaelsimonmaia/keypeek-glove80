@@ -59,6 +59,7 @@ impl OverlayApp {
                 layout_names: Vec::new(),
                 active_layout_name: String::new(),
                 draft_layout_name: String::new(),
+                keymap_fetched_at: None,
             },
             connect: ConnectDraftState {
                 available_devices,

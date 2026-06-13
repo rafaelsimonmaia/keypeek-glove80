@@ -1,3 +1,4 @@
+use crate::connect_profile;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 
@@ -78,10 +79,16 @@ pub struct BehaviorCatalog {
 
 impl BehaviorCatalog {
     pub fn load<T: Read + Write>(client: &mut StudioClient<T>) -> Result<Self, ClientError> {
+        connect_profile::checkpoint("list_all_behaviors");
         let ids = client.list_all_behaviors()?;
-        let mut names = HashMap::with_capacity(ids.len());
+        let behavior_count = ids.len();
+        let mut names = HashMap::with_capacity(behavior_count);
         let mut roles = HashMap::new();
 
+        connect_profile::checkpoint_note(
+            "get_behavior_details",
+            Some(format!("{behavior_count} behaviors")),
+        );
         for id in ids {
             let details = client.get_behavior_details(id)?;
             let name = tailorkey::normalize_behavior_name(&details.display_name);
