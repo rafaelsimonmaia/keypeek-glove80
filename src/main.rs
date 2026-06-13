@@ -3,6 +3,7 @@ mod cli;
 mod connection;
 mod device_discovery;
 mod dump_keymap;
+mod fonts;
 mod key_matrix;
 mod keyboard;
 mod layout_key;
@@ -265,12 +266,9 @@ fn main() -> Result<(), eframe::Error> {
             egui_extras::install_image_loaders(&cc.egui_ctx);
             let tray_icon = tray::create_tray_icon();
 
-            let mut fonts = egui::FontDefinitions::default();
-            #[cfg(target_os = "macos")]
-            modifier_symbols::register_modifier_glyph_font(&mut fonts);
-            egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-            egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Fill);
+            let fonts = fonts::build_font_definitions();
             cc.egui_ctx.set_fonts(fonts);
+            fonts::register_ui_fonts(&cc.egui_ctx);
 
             let ui_wake = UiWake::from_ctx(&cc.egui_ctx);
             *ui_wake_cell.lock().unwrap() = Some(ui_wake.clone());
