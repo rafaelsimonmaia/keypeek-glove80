@@ -46,7 +46,8 @@ impl OverlayApp {
             .default_size(settings_window_size)
             .default_pos(settings_window_pos)
             .collapsible(false)
-            .resizable(false)
+            .resizable(true)
+            .movable(true)
             .show(ctx, |ui| {
                 ui.group(|ui| {
                     ui.heading("Connection");

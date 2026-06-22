@@ -43,7 +43,7 @@ impl OverlayApp {
             tray,
             ui_wake,
             ui: UiState {
-                settings_visible: true,
+                settings_visible: false,
                 settings_error: None,
                 settings_warning: None,
                 toast: None,
@@ -94,6 +94,14 @@ impl OverlayApp {
         }
 
         app.sync_tray_menu();
+
+        if app.settings.active.default_connection.is_none() {
+            app.show_toast(
+                "Open Settings from the tray menu to choose a keyboard".to_string(),
+                std::time::Duration::from_secs(8),
+            );
+        }
+
         app
     }
 
@@ -133,13 +141,17 @@ impl OverlayApp {
     }
 
     fn sync_mouse_passthrough(&mut self, ctx: &egui::Context) {
-        let mouse_passthrough = !self.ui.settings_visible;
-        if self.ui.mouse_passthrough == Some(mouse_passthrough) {
+        // Always passthrough at the viewport level; egui captures input only on
+        // interactive widgets (settings panel, overlay keys, toasts with buttons).
+        const MOUSE_PASSTHROUGH: bool = true;
+        if self.ui.mouse_passthrough == Some(MOUSE_PASSTHROUGH) {
             return;
         }
 
-        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(mouse_passthrough));
-        self.ui.mouse_passthrough = Some(mouse_passthrough);
+        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(
+            MOUSE_PASSTHROUGH,
+        ));
+        self.ui.mouse_passthrough = Some(MOUSE_PASSTHROUGH);
     }
 
     fn schedule_overlay_hide_repaint(&self, ctx: &egui::Context) {
@@ -177,11 +189,7 @@ impl OverlayApp {
 
 impl eframe::App for OverlayApp {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        if self.ui.settings_visible {
-            egui::Rgba::from_black_alpha(0.65).to_array()
-        } else {
-            egui::Rgba::TRANSPARENT.to_array()
-        }
+        egui::Rgba::TRANSPARENT.to_array()
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
