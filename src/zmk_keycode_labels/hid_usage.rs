@@ -5,6 +5,7 @@ use zmk_studio_api::HidUsage;
 use super::cursor;
 use super::keycode_label::keycode_to_layout_key;
 use super::mouse;
+use super::window;
 
 pub fn hid_usage_to_layout_key(
     usage: HidUsage,
@@ -14,6 +15,13 @@ pub fn hid_usage_to_layout_key(
     let on_cursor_layer =
         layer_idx.is_some_and(|idx| cursor::is_cursor_layer(idx, layer_names));
     let on_mouse_layer = layer_idx.is_some_and(|idx| mouse::is_mouse_layer(idx, layer_names));
+    let on_window_layer = layer_idx.is_some_and(|idx| window::is_window_layer(idx, layer_names));
+
+    if on_window_layer {
+        if let Some(key) = window::layout_key_for_usage(usage) {
+            return key;
+        }
+    }
 
     if on_cursor_layer {
         if let Some(key) = cursor::layout_key_for_usage(usage) {
@@ -29,12 +37,30 @@ pub fn hid_usage_to_layout_key(
 
     let mods = usage.modifiers();
     if mods == 0 {
+        if on_window_layer {
+            return LayoutKey {
+                tap: Label::default(),
+                ..Default::default()
+            };
+        }
         if let Some(keycode) = usage.known_keycode() {
             return keycode_to_layout_key(&keycode);
         }
 
         return LayoutKey {
             tap: Label::new(format!("0x{:08X}", usage.to_hid_usage())),
+            ..Default::default()
+        };
+    }
+
+    if on_window_layer {
+        if let Some(named_key) = usage.known_keycode() {
+            if let Some(key) = window::layout_key_for_chord(mods, named_key) {
+                return key;
+            }
+        }
+        return LayoutKey {
+            tap: Label::default(),
             ..Default::default()
         };
     }
@@ -58,6 +84,18 @@ pub fn hid_usage_to_layout_key(
                 return key;
             }
         }
+    }
+
+    if on_window_layer {
+        if let Some(kc) = base.known_keycode() {
+            if let Some(key) = window::layout_key_for_chord(mods, kc) {
+                return key;
+            }
+        }
+        return LayoutKey {
+            tap: Label::default(),
+            ..Default::default()
+        };
     }
 
     let mut base_key = if let Some(base_keycode) = base.known_keycode() {

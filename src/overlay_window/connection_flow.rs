@@ -4,6 +4,13 @@ use crate::connection::{ConnectedState, ConnectionRequest, ConnectionTask};
 use crate::device_discovery::DeviceKind;
 use crate::protocols::{ConnectionSpec, KeymapFetchMode, ZmkTransportConfig};
 use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DisconnectReason {
+    User,
+    DeviceLost,
+}
 
 impl OverlayApp {
     pub(super) fn select_device(&mut self, index: usize) {
@@ -124,9 +131,19 @@ impl OverlayApp {
             self.settings.draft.default_connection = self.settings.active.default_connection.clone();
         }
         self.persist_settings();
+        self.tray.set_tooltip(None);
+        self.sync_tray_menu();
     }
 
-    pub(super) fn disconnect(&mut self) {
+    pub(super) fn disconnect_user(&mut self) {
+        self.disconnect(DisconnectReason::User);
+    }
+
+    pub(super) fn disconnect_device_lost(&mut self) {
+        self.disconnect(DisconnectReason::DeviceLost);
+    }
+
+    fn disconnect(&mut self, reason: DisconnectReason) {
         self.session.connection = AppConnectionState::Disconnected;
         self.session.layout_names.clear();
         self.session.active_layout_name.clear();
@@ -138,6 +155,54 @@ impl OverlayApp {
         self.settings.active.last_connection = None;
         self.settings.draft.last_connection = None;
         self.persist_settings();
+
+        if reason == DisconnectReason::DeviceLost {
+            self.tray
+                .set_tooltip(Some("KeyPeek — Keyboard disconnected"));
+            self.show_toast(
+                "Keyboard disconnected".to_string(),
+                Duration::from_secs(5),
+            );
+        } else {
+            self.tray.set_tooltip(None);
+        }
+        self.sync_tray_menu();
+    }
+
+    pub(super) fn connect_from_tray(&mut self) {
+        if self.connect.pending_connect.is_some() {
+            return;
+        }
+        if matches!(
+            self.session.connection,
+            AppConnectionState::Connected { .. }
+        ) {
+            return;
+        }
+
+        if let Some(spec) = self.settings.active.default_connection.clone() {
+            if let Some(idx) = crate::device_discovery::index_for_spec(
+                &self.connect.available_devices,
+                &spec,
+            ) {
+                self.select_device(idx);
+            }
+            self.begin_connect_with_spec(spec);
+            self.show_toast("Connecting…".to_string(), Duration::from_secs(3));
+            self.sync_tray_menu();
+            return;
+        }
+
+        if self.connect.selected_device_index.is_some() {
+            self.connect_from_ui();
+            self.sync_tray_menu();
+            return;
+        }
+
+        self.show_toast(
+            "No default device — open Settings to choose one".to_string(),
+            Duration::from_secs(6),
+        );
     }
 
     pub(super) fn persist_settings(&self) {
@@ -180,6 +245,7 @@ impl OverlayApp {
             self.ui.manual_visible.clone(),
         ));
         self.ui.settings_error = None;
+        self.sync_tray_menu();
     }
 
     fn begin_connect_with_current_draft(&mut self) {
@@ -212,6 +278,7 @@ impl OverlayApp {
             self.ui.manual_visible.clone(),
         ));
         self.ui.settings_error = None;
+        self.sync_tray_menu();
     }
 
     pub(super) fn poll_connect_result(&mut self) {
@@ -226,8 +293,12 @@ impl OverlayApp {
             }
             Some(Err(e)) => {
                 self.connect.pending_connect = None;
-                self.ui.settings_error = Some(e);
-                self.ui.settings_visible = true;
+                if self.ui.settings_visible {
+                    self.ui.settings_error = Some(e.clone());
+                } else {
+                    self.show_toast(format!("Connect failed: {e}"), Duration::from_secs(8));
+                }
+                self.sync_tray_menu();
             }
             None => {}
         }

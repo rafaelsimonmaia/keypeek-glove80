@@ -21,6 +21,7 @@ pub enum KeyAccent {
     MouseClipboard,
     MouseModifier,
     MouseMenu,
+    Window,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -63,6 +64,9 @@ pub struct LayoutKey {
     /// Symbol/icon for the key (using Phosphor icon font)
     pub symbol: Option<String>,
 
+    /// Window layer PNG icon id (e.g. "top_left")
+    pub window_icon: Option<String>,
+
     /// Visual classification for coloring
     pub kind: KeycodeKind,
 
@@ -79,6 +83,7 @@ impl Default for LayoutKey {
             tap: Label::default(),
             hold: None,
             symbol: None,
+            window_icon: None,
             kind: KeycodeKind::Basic,
             layer_ref: None,
             accent: None,

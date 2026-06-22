@@ -9,6 +9,8 @@ use tray_icon::{
 #[cfg(target_os = "linux")]
 use gtk;
 
+const DEFAULT_TOOLTIP: &str = "KeyPeek";
+
 fn create_icon() -> Icon {
     const ICON_BYTES: &[u8] = include_bytes!("../resources/icon.ico");
 
@@ -37,24 +39,52 @@ fn send_socket_command(command: &str) {
     }
 }
 
-pub fn create_tray_icon() -> TrayIcon {
+pub struct TrayApp {
+    pub icon: TrayIcon,
+    connect: MenuItem,
+    disconnect: MenuItem,
+}
+
+impl TrayApp {
+    pub fn set_tooltip(&self, message: Option<&str>) {
+        let tooltip = message.unwrap_or(DEFAULT_TOOLTIP);
+        let _ = self.icon.set_tooltip(Some(tooltip.to_string()));
+    }
+
+    pub fn sync_connection_menu(&self, can_connect: bool, can_disconnect: bool) {
+        self.connect.set_enabled(can_connect);
+        self.disconnect.set_enabled(can_disconnect);
+    }
+}
+
+pub fn create_tray_app() -> TrayApp {
     #[cfg(target_os = "linux")]
     gtk::init().expect("Failed to initialize GTK. Is a display available?");
 
+    let connect = MenuItem::new("Connect", true, None);
+    let disconnect = MenuItem::new("Disconnect", false, None);
     let settings = MenuItem::new("Settings", true, None);
     let toggle = MenuItem::new("Toggle Overlay", true, None);
     let quit = MenuItem::new("Quit", true, None);
     let menu = Menu::new();
+    menu.append(&connect).expect("Failed to append menu item.");
+    menu.append(&disconnect).expect("Failed to append menu item.");
     menu.append(&settings).expect("Failed to append menu item.");
     menu.append(&toggle).expect("Failed to append menu item.");
     menu.append(&quit).expect("Failed to append menu item.");
 
+    let connect_id = connect.id().0.clone();
+    let disconnect_id = disconnect.id().0.clone();
     let settings_id = settings.id().0.clone();
     let toggle_id = toggle.id().0.clone();
     let quit_id = quit.id().0.clone();
 
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-        if event.id.0 == settings_id {
+        if event.id.0 == connect_id {
+            send_socket_command("connect");
+        } else if event.id.0 == disconnect_id {
+            send_socket_command("disconnect");
+        } else if event.id.0 == settings_id {
             send_socket_command("settings");
         } else if event.id.0 == toggle_id {
             send_socket_command("toggle");
@@ -65,10 +95,16 @@ pub fn create_tray_icon() -> TrayIcon {
 
     let icon = create_icon();
 
-    TrayIconBuilder::new()
+    let icon = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_icon(icon)
-        .with_tooltip("KeyPeek")
+        .with_tooltip(DEFAULT_TOOLTIP)
         .build()
-        .unwrap()
+        .unwrap();
+
+    TrayApp {
+        icon,
+        connect,
+        disconnect,
+    }
 }

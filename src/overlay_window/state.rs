@@ -5,7 +5,7 @@ use crate::protocols::KeyboardDefinition;
 use crate::settings::{ProtocolType, Settings};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use eframe::egui;
 use egui_file_dialog::FileDialog;
@@ -44,13 +44,21 @@ impl ConnectionDraft {
     }
 }
 
+pub struct Toast {
+    pub message: String,
+    pub until: Instant,
+}
+
 pub struct UiState {
     pub settings_visible: bool,
     pub settings_error: Option<String>,
     pub settings_warning: Option<String>,
+    pub toast: Option<Toast>,
     pub mouse_passthrough: Option<bool>,
     pub manual_visible: Arc<AtomicBool>,
     pub force_settings: Arc<AtomicBool>,
+    pub force_connect: Arc<AtomicBool>,
+    pub force_disconnect: Arc<AtomicBool>,
     #[cfg(target_os = "macos")]
     pub macos_maximized: bool,
     #[cfg(target_os = "macos")]

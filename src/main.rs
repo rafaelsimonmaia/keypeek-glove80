@@ -19,6 +19,7 @@ mod qmk_keycode_labels;
 mod settings;
 mod tray;
 mod ui_wake;
+mod window_icons;
 mod zmk_keycode_labels;
 
 use clap::Parser;
@@ -162,11 +163,15 @@ fn main() -> Result<(), eframe::Error> {
 
     let manual_visible = Arc::new(AtomicBool::new(cli.toggle));
     let force_settings = Arc::new(AtomicBool::new(cli.settings));
+    let force_connect = Arc::new(AtomicBool::new(false));
+    let force_disconnect = Arc::new(AtomicBool::new(false));
     let ui_wake_cell = Arc::new(std::sync::Mutex::new(None::<UiWake>));
 
     {
         let manual_visible = Arc::clone(&manual_visible);
         let force_settings = Arc::clone(&force_settings);
+        let force_connect = Arc::clone(&force_connect);
+        let force_disconnect = Arc::clone(&force_disconnect);
         let ui_wake_cell = Arc::clone(&ui_wake_cell);
         std::thread::spawn(move || {
             for stream in listener.incoming() {
@@ -180,6 +185,10 @@ fn main() -> Result<(), eframe::Error> {
                             manual_visible.fetch_xor(true, Ordering::Relaxed);
                         } else if cmd.starts_with("settings") {
                             force_settings.store(true, Ordering::Relaxed);
+                        } else if cmd.starts_with("connect") {
+                            force_connect.store(true, Ordering::Relaxed);
+                        } else if cmd.starts_with("disconnect") {
+                            force_disconnect.store(true, Ordering::Relaxed);
                         }
 
                         if let Some(wake) = ui_wake_cell.lock().unwrap().as_ref() {
@@ -279,7 +288,7 @@ fn main() -> Result<(), eframe::Error> {
         options,
         Box::new(move |cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
-            let tray_icon = tray::create_tray_icon();
+            let tray = tray::create_tray_app();
 
             let fonts = fonts::build_font_definitions();
             cc.egui_ctx.set_fonts(fonts);
@@ -289,12 +298,14 @@ fn main() -> Result<(), eframe::Error> {
             *ui_wake_cell.lock().unwrap() = Some(ui_wake.clone());
 
             Ok(Box::new(OverlayApp::new(
-                tray_icon,
+                tray,
                 ui_wake,
                 settings,
                 available_devices,
                 manual_visible,
                 force_settings,
+                force_connect,
+                force_disconnect,
             )))
         }),
     )

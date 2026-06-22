@@ -4,6 +4,7 @@ use zmk_studio_api::Behavior;
 use super::cursor;
 use super::hid_usage::hid_usage_to_layout_key;
 use super::mouse;
+use super::window;
 use super::tailorkey;
 
 pub fn behavior_to_layout_key(behavior: &Behavior) -> Option<LayoutKey> {
@@ -22,11 +23,29 @@ pub fn behavior_to_layout_key_with_layers(
             tap: Label::new(""),
             ..Default::default()
         }),
-        Behavior::KeyPress(keycode) => Some(hid_usage_to_layout_key(
-            *keycode,
-            layer_idx,
-            layer_names,
-        )),
+        Behavior::KeyPress(keycode) => {
+            if let Some(idx) = layer_idx {
+                if window::is_window_layer(idx, layer_names) {
+                    if let Some(key) = window::layout_key_for_usage(*keycode) {
+                        return Some(key);
+                    }
+                    if let Some((mods, kc)) = cursor::decode_usage(*keycode) {
+                        if let Some(key) = window::layout_key_for_chord(mods, kc) {
+                            return Some(key);
+                        }
+                    }
+                    return Some(LayoutKey {
+                        tap: Label::default(),
+                        ..Default::default()
+                    });
+                }
+            }
+            Some(hid_usage_to_layout_key(
+                *keycode,
+                layer_idx,
+                layer_names,
+            ))
+        }
         Behavior::KeyToggle(keycode) => {
             let mut key = hid_usage_to_layout_key(*keycode, layer_idx, layer_names);
             key.hold = Some(Label::new("Toggle"));
@@ -58,6 +77,7 @@ pub fn behavior_to_layout_key_with_layers(
                 tap: tap_key.tap,
                 hold: Some(Label::with_short(layer_name, short)),
                 symbol: tap_key.symbol,
+                window_icon: tap_key.window_icon,
                 kind: KeycodeKind::Special,
                 layer_ref: Some(*layer_id as u8),
                 accent: tap_key.accent,
@@ -80,6 +100,7 @@ pub fn behavior_to_layout_key_with_layers(
                 } else {
                     None
                 },
+                window_icon: tap_key.window_icon,
                 kind: KeycodeKind::Modifier,
                 layer_ref: None,
                 accent: tap_key.accent.or(hold_key.accent),

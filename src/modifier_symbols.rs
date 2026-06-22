@@ -57,10 +57,10 @@ pub fn command_symbol() -> &'static str {
 
 pub fn modifier_symbol_for_label(label: &str) -> &str {
     match label {
-        "LC" | "RC" => control_symbol(),
-        "LS" | "RS" => shift_symbol(),
-        "LA" | "RA" => option_symbol(),
-        "LG" | "RG" => command_symbol(),
+        "LC" | "RC" | "LCTL" | "RCTL" => control_symbol(),
+        "LS" | "RS" | "LSFT" | "RSFT" => shift_symbol(),
+        "LA" | "RA" | "LALT" | "RALT" => option_symbol(),
+        "LG" | "RG" | "LGUI" | "RGUI" | "GUI" => command_symbol(),
         _ => label,
     }
 }

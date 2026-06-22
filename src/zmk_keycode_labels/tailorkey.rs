@@ -4,7 +4,7 @@ use zmk_studio_api::{Behavior, HidUsage, Keycode, MOD_LALT, MOD_LCTL, MOD_LGUI, 
 pub const TAILORKEY_LAYER_NAMES: &[&str] = &[
     "HRM", "Typing", "Autoshift", "L-Pinky", "L-Ring", "L-Mid", "L-Idx", "R-Idx", "R-Mid",
     "R-Ring", "R-Pinky", "Gaming", "Cursor", "Symbol", "Mouse", "Mouse-", "Mouse+", "Warp",
-    "Lower", "Magic",
+    "Lower", "Magic", "Window",
 ];
 
 pub fn normalize_behavior_name(name: &str) -> String {

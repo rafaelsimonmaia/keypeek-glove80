@@ -3,7 +3,8 @@ use super::OverlayApp;
 use crate::keyboard::Keyboard;
 use crate::layout_key::{KeyAccent, KeycodeKind, LayoutKey};
 use crate::modifier_symbols;
-use crate::zmk_keycode_labels::{cursor, finger, mouse};
+use crate::window_icons::WindowIconTextures;
+use crate::zmk_keycode_labels::{cursor, finger, mouse, resolve_window_display_key, window_accent_color};
 use crate::settings::ThemeColor;
 use eframe::egui::{self, Window};
 
@@ -306,7 +307,9 @@ impl OverlayApp {
 
         let size = self.settings.active.size as f32;
         let layer_theme_color = if let Some(accent) = accent {
-            if let Some((r, g, b)) = mouse::accent_color(accent).or_else(|| cursor::accent_color(accent))
+            if let Some((r, g, b)) = window_accent_color(accent)
+                .or_else(|| mouse::accent_color(accent))
+                .or_else(|| cursor::accent_color(accent))
             {
                 ThemeColor::new(r, g, b, 255)
             } else {
@@ -365,7 +368,12 @@ impl OverlayApp {
         ui.add_space(4.0);
     }
 
-    pub(super) fn draw_overlay_window(&self, ctx: &egui::Context, keyboard: &Keyboard) {
+    pub(super) fn draw_overlay_window(
+        &self,
+        ctx: &egui::Context,
+        keyboard: &Keyboard,
+        icon_textures: Option<&WindowIconTextures>,
+    ) {
         let anchor_params = self.get_anchor_params();
         let mut window_open = true;
         let size = self.settings.active.size as f32;
@@ -391,6 +399,12 @@ impl OverlayApp {
                     let layout_key = keyboard
                         .get_key(effective_layer as usize, key.row, key.col)
                         .unwrap_or_default();
+
+                    let layout_key = resolve_window_display_key(
+                        &layout_key,
+                        effective_layer as usize,
+                        &keyboard.layer_names,
+                    );
 
                     let key_center_x = (key.x + key.w / 2.0) * size;
                     let layout_key = finger::apply_finger_layer_casing(
@@ -433,6 +447,31 @@ impl OverlayApp {
                     );
 
                     let font = egui::FontId::proportional(0.25 * size * font_scale);
+
+                    if let Some(icon_name) = &layout_key.window_icon {
+                        if let Some(textures) = icon_textures {
+                            if let Some(texture) = textures.get(icon_name) {
+                                let icon_max = rect.size().min_elem() * 0.82;
+                                let tex_size = texture.size();
+                                let aspect = tex_size[0] as f32 / tex_size[1] as f32;
+                                let icon_size = if aspect >= 1.0 {
+                                    egui::vec2(icon_max, icon_max / aspect)
+                                } else {
+                                    egui::vec2(icon_max * aspect, icon_max)
+                                };
+                                let icon_rect =
+                                    egui::Rect::from_center_size(rect.center(), icon_size);
+                                ui.painter().image(
+                                    texture.id(),
+                                    icon_rect,
+                                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                    egui::Color32::WHITE,
+                                );
+                                continue;
+                            }
+                        }
+                    }
+
                     let galleys =
                         self.generate_key_label_galleys(ui, &layout_key, rect, font, font_color);
 

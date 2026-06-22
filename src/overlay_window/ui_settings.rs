@@ -105,7 +105,7 @@ impl OverlayApp {
                                                 )
                                                 .clicked()
                                             {
-                                                self.disconnect();
+                                                self.disconnect_user();
                                             }
                                         } else {
                                             let can_connect = !connect_in_progress
