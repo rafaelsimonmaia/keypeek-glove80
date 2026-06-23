@@ -24,6 +24,11 @@ impl OverlayApp {
 
     pub(super) fn draw_settings_window(&mut self, ctx: &egui::Context) {
         let mut open = self.ui.settings_visible;
+
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            open = false;
+        }
+
         let connection_locked = matches!(
             self.session.connection,
             AppConnectionState::Connected { .. }
@@ -40,6 +45,7 @@ impl OverlayApp {
 
         let settings_window_size = egui::vec2(450.0, 700.0);
         let settings_window_pos = ctx.viewport_rect().center() - settings_window_size * 0.5;
+        let mut close_requested = false;
 
         Window::new("KeyPeek Settings")
             .open(&mut open)
@@ -48,6 +54,7 @@ impl OverlayApp {
             .collapsible(false)
             .resizable(true)
             .movable(true)
+            .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 ui.group(|ui| {
                     ui.heading("Connection");
@@ -399,6 +406,9 @@ impl OverlayApp {
                         "https://github.com/srwi/keypeek",
                     ));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Close").clicked() {
+                            close_requested = true;
+                        }
                         ui.add(egui::Hyperlink::from_label_and_url(
                             egui::RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
                                 .weak(),
@@ -408,8 +418,9 @@ impl OverlayApp {
                 });
             });
 
-        if self.ui.settings_visible && !open {
-            self.ui.settings_visible = false;
+        if close_requested {
+            open = false;
         }
+        self.ui.settings_visible = open;
     }
 }

@@ -141,17 +141,17 @@ impl OverlayApp {
     }
 
     fn sync_mouse_passthrough(&mut self, ctx: &egui::Context) {
-        // Always passthrough at the viewport level; egui captures input only on
-        // interactive widgets (settings panel, overlay keys, toasts with buttons).
-        const MOUSE_PASSTHROUGH: bool = true;
-        if self.ui.mouse_passthrough == Some(MOUSE_PASSTHROUGH) {
+        // Passthrough when idle so the desktop stays usable. Disable while Settings
+        // is open so the window chrome (close button) and controls receive clicks.
+        let mouse_passthrough = !self.ui.settings_visible;
+        if self.ui.mouse_passthrough == Some(mouse_passthrough) {
             return;
         }
 
         ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(
-            MOUSE_PASSTHROUGH,
+            mouse_passthrough,
         ));
-        self.ui.mouse_passthrough = Some(MOUSE_PASSTHROUGH);
+        self.ui.mouse_passthrough = Some(mouse_passthrough);
     }
 
     fn schedule_overlay_hide_repaint(&self, ctx: &egui::Context) {
@@ -214,7 +214,7 @@ impl eframe::App for OverlayApp {
         }
 
         if self.ui.force_settings.swap(false, Ordering::Relaxed) {
-            self.ui.settings_visible = true;
+            self.ui.settings_visible = !self.ui.settings_visible;
         }
 
         self.poll_tray_commands();
@@ -238,8 +238,6 @@ impl eframe::App for OverlayApp {
             }
             self.connect_from_ui();
         }
-
-        self.sync_mouse_passthrough(ctx);
 
         if self.window_icon_textures.is_none() {
             self.window_icon_textures = Some(WindowIconTextures::load(ctx));
@@ -288,6 +286,7 @@ impl eframe::App for OverlayApp {
             }
         }
 
+        self.sync_mouse_passthrough(ctx);
         self.schedule_overlay_hide_repaint(ctx);
     }
 }
